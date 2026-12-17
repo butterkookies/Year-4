@@ -1,0 +1,534 @@
+/* ==========================================================================
+   PAGE 04 · LDR COUPLE PHOTOBOOTH
+   Warm alabaster archival framing, calm 3-step fade & tactile 4-cut strip
+   ========================================================================== */
+
+.booth-page {
+  width: 100%;
+}
+
+.booth-layout {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.6vh, 26px);
+  text-align: center;
+}
+
+.booth-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.booth-title {
+  font-size: clamp(30px, 4.4vw, 44px);
+}
+
+.booth-step {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: boothStepIn 240ms var(--ease-editorial);
+}
+
+@keyframes boothStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   STEP 1 · CONNECT
+   -------------------------------------------------------------------------- */
+.booth-step--connect {
+  gap: clamp(16px, 2.4vh, 22px);
+}
+
+.booth-totem-stage {
+  position: relative;
+  width: min(300px, 78vw);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 50% 40%,
+    #ffffff 0%,
+    #f4f3ef 64%,
+    #eae8e2 100%
+  );
+}
+
+.booth-totem-canvas,
+.booth-totem-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.booth-totem-fallback__svg {
+  width: min(176px, 56%);
+  height: auto;
+}
+
+.booth-totem-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  pointer-events: none;
+}
+
+.booth-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-veil);
+  box-shadow: var(--shadow-paper);
+}
+
+.booth-mode-switch .journal-pill {
+  border-color: transparent;
+  background-color: transparent;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.booth-mode-switch .journal-pill[aria-pressed='true'] {
+  background-color: var(--ink-primary);
+  color: var(--ink-on-dark);
+}
+
+.booth-invite-note {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hair);
+  background-color: var(--bg-veil);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.booth-invite-note strong {
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-primary);
+}
+
+.booth-connect-actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.booth-join-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.booth-code-input {
+  min-height: var(--hit-min);
+  width: 136px;
+  padding: 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-paper);
+  box-shadow: var(--shadow-paper);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  transition: border-color var(--duration-fast) var(--ease-editorial);
+}
+
+.booth-code-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.65;
+}
+
+.booth-code-input:focus {
+  border-color: var(--ink-primary);
+}
+
+.booth-solo-row {
+  display: flex;
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------------------
+   STEP 2 · VIEWFINDER & COUNTDOWN
+   -------------------------------------------------------------------------- */
+.booth-step--viewfinder {
+  gap: 14px;
+}
+
+.booth-status-bar {
+  width: 100%;
+  max-width: 680px;
+  min-height: var(--hit-min);
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.booth-status-bar__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.booth-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.booth-status-dot.is-live {
+  background-color: #3b6e52;
+}
+
+.booth-status-dot.is-waiting {
+  background-color: var(--ink-muted);
+  animation: boothPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes boothPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.booth-status-text {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink-secondary);
+  text-align: left;
+}
+
+.booth-status-bar__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.booth-room-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-primary);
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-stone);
+}
+
+.booth-copy-btn {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.booth-viewfinder-stage {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.booth-viewfinder-stage.is-overlay {
+  grid-template-columns: 1fr;
+  max-width: 440px;
+}
+
+.booth-cam-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--bg-stone);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.booth-video,
+.booth-studio-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.booth-video.is-mirrored,
+.booth-studio-img.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.booth-overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.booth-video--ghost {
+  opacity: 0.46;
+}
+
+.booth-frame-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(24, 24, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f7f7f5;
+}
+
+.booth-waiting-frame {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+}
+
+.booth-waiting-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  color: var(--ink-primary);
+}
+
+.booth-waiting-sub {
+  margin: 0;
+  max-width: 24ch;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.booth-shutter-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: var(--radius-md);
+  background-color: #ffffff;
+  pointer-events: none;
+}
+
+.booth-countdown-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: var(--radius-md);
+  background-color: rgba(24, 24, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+}
+
+.booth-countdown-veil .editorial-kicker {
+  color: rgba(247, 247, 245, 0.78);
+}
+
+.booth-countdown-num {
+  font-family: var(--font-serif);
+  font-size: clamp(56px, 9vw, 84px);
+  font-weight: 400;
+  line-height: 1;
+  color: #f7f7f5;
+}
+
+.booth-camera-hint {
+  width: 100%;
+  max-width: 680px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hair);
+  background-color: var(--bg-veil);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+}
+
+.booth-retry-cam {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.booth-toolbar {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   STEP 3 · TACTILE 4-CUT KEEPSAKE STRIP
+   -------------------------------------------------------------------------- */
+.booth-step--strip {
+  gap: 18px;
+}
+
+.booth-async-banner {
+  width: 100%;
+  max-width: 560px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  text-align: left;
+}
+
+.booth-async-banner strong {
+  font-family: var(--font-mono);
+  color: var(--ink-primary);
+}
+
+.booth-strip-presentation {
+  padding: 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-hair);
+  box-shadow: var(--shadow-card);
+  transition: transform 220ms var(--ease-editorial);
+}
+
+.booth-strip-image {
+  width: min(218px, 60vw);
+  height: auto;
+  display: block;
+  border-radius: 2px;
+}
+
+.booth-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   RESPONSIVE BREAKPOINTS (390px / 768px / 1440px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .booth-viewfinder-stage {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .booth-viewfinder-stage {
+    grid-template-columns: 1fr;
+    max-width: 348px;
+  }
+
+  .booth-status-bar {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .booth-status-bar__left {
+    justify-content: center;
+  }
+
+  .booth-status-text {
+    text-align: center;
+  }
+
+  .booth-status-bar__right {
+    margin-left: 0;
+    justify-content: center;
+  }
+
+  .booth-toolbar {
+    gap: 8px;
+  }
+
+  .booth-strip-image {
+    width: min(204px, 64vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booth-step,
+  .booth-status-dot.is-waiting {
+    animation: none;
+  }
+
+  .booth-strip-presentation {
+    transition: none;
+    transform: none !important;
+  }
+}

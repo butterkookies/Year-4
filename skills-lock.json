@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "3d-graphics": {
+      "commit": "28c76162116d2eedab131c0e1548fdc76a2999f7",
+      "computedHash": "421f84a2da37cf7e033f25e5766d79b390915557e79538f6ea9342954b4a8ee6",
+      "skillPath": "skills/3d-graphics/SKILL.md",
+      "source": "samhvw8/dot-claude",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

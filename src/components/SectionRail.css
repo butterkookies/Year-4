@@ -1,0 +1,270 @@
+/* ==========================================================================
+   RIGHT-SIDE FLOATING MINIMALIST GRADIENT SECTION RAIL
+   Golden-hour editorial glassmorphic 3-icon pill dock
+   ========================================================================== */
+
+.section-rail {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 5px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 252, 247, 0.94);
+  border: 1px solid rgba(74, 59, 52, 0.14);
+  box-shadow:
+    0 4px 16px -6px rgba(74, 59, 52, 0.14),
+    0 1px 3px rgba(29, 29, 27, 0.05);
+}
+
+.section-rail__item {
+  position: relative;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: #6b635c;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color 110ms var(--ease-editorial),
+    transform 110ms var(--ease-editorial);
+}
+
+.section-rail__primary {
+  width: 44px;
+  height: 44px;
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
+}
+
+.section-rail__item:focus-visible {
+  outline: 2px solid #4a3b34;
+  outline-offset: 2px;
+}
+
+.section-rail__item:active {
+  transform: scale(0.95);
+}
+
+/* Warm champagne radial glow behind active/hovered icon */
+.section-rail__glow {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(230, 169, 107, 0.34) 0%,
+    rgba(201, 123, 93, 0.14) 55%,
+    transparent 76%
+  );
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--ease-editorial),
+    transform 120ms var(--ease-editorial);
+}
+
+.section-rail__item:hover .section-rail__glow,
+.section-rail__item:focus-visible .section-rail__glow {
+  opacity: 0.6;
+  transform: scale(0.96);
+}
+
+.section-rail__item.is-active .section-rail__glow {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Primary SVG Icon Layering (warm graphite -> hover accent -> full sunset gradient) */
+.section-rail__icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 110ms var(--ease-editorial);
+}
+
+.section-rail__item:hover .section-rail__icon {
+  transform: scale(1.06);
+}
+
+.section-rail__svg {
+  overflow: visible;
+}
+
+.section-rail__svg-base,
+.section-rail__svg-grad {
+  transition: opacity 120ms var(--ease-editorial);
+}
+
+.section-rail__svg-base {
+  opacity: 0.84;
+}
+
+.section-rail__svg-grad {
+  opacity: 0;
+}
+
+.section-rail__item:hover .section-rail__svg-base,
+.section-rail__item:focus-visible .section-rail__svg-base {
+  opacity: 0.32;
+}
+
+.section-rail__item:hover .section-rail__svg-grad,
+.section-rail__item:focus-visible .section-rail__svg-grad {
+  opacity: 0.72;
+}
+
+.section-rail__item.is-active .section-rail__svg-base {
+  opacity: 0;
+}
+
+.section-rail__item.is-active .section-rail__svg-grad {
+  opacity: 1;
+}
+
+/* Sleek Vertical Accent Pill Indicator on Right Edge */
+.section-rail__indicator {
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #e6a96b 0%, #c97b5d 55%, #4a3b34 100%);
+  opacity: 0;
+  transform: translateY(-50%) scaleY(0.4);
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--ease-editorial),
+    transform 120ms var(--ease-editorial);
+}
+
+.section-rail__item.is-active .section-rail__indicator {
+  opacity: 1;
+  transform: translateY(-50%) scaleY(1);
+}
+
+/* Left-Appearing Glassmorphic Tooltip */
+.section-rail__tooltip {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(5px);
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 252, 247, 0.96);
+  border: 1px solid rgba(74, 59, 52, 0.14);
+  box-shadow: var(--shadow-pill);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 110ms var(--ease-editorial),
+    transform 110ms var(--ease-editorial),
+    visibility 0s linear 110ms;
+}
+
+@media (hover: hover) {
+  .section-rail__item:hover .section-rail__tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-50%) translateX(0);
+    transition:
+      opacity 110ms var(--ease-editorial),
+      transform 110ms var(--ease-editorial),
+      visibility 0s linear 0s;
+  }
+}
+
+.section-rail__item:focus-visible .section-rail__tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+  transition:
+    opacity 110ms var(--ease-editorial),
+    transform 110ms var(--ease-editorial),
+    visibility 0s linear 0s;
+}
+
+/* Mobile Adaptation: Compact Floating Horizontal Bottom Dock */
+@media (max-width: 768px) {
+  .section-rail {
+    top: auto;
+    right: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: row;
+    gap: 4px;
+    padding: 5px 8px;
+  }
+
+  .section-rail__primary {
+    width: 44px;
+    height: 44px;
+    min-width: var(--hit-min);
+    min-height: var(--hit-min);
+  }
+
+  .section-rail__indicator {
+    right: auto;
+    top: auto;
+    bottom: -2px;
+    left: 50%;
+    width: 18px;
+    height: 3px;
+    background: linear-gradient(90deg, #e6a96b 0%, #c97b5d 55%, #4a3b34 100%);
+    transform: translateX(-50%) scaleX(0.4);
+  }
+
+  .section-rail__item.is-active .section-rail__indicator {
+    transform: translateX(-50%) scaleX(1);
+  }
+
+  .section-rail__tooltip {
+    right: auto;
+    top: auto;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  .section-rail__item:focus-visible .section-rail__tooltip {
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .section-rail__item,
+  .section-rail__glow,
+  .section-rail__icon,
+  .section-rail__svg-base,
+  .section-rail__svg-grad,
+  .section-rail__indicator,
+  .section-rail__tooltip {
+    transition-duration: 0.01ms !important;
+  }
+
+  .section-rail__item:hover .section-rail__icon,
+  .section-rail__item:active {
+    transform: none;
+  }
+}

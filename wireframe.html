@@ -1,0 +1,2673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Year 4 · Journal Wireframe — Aliah</title>
+  <link rel="icon" href="data:," />
+  <style>
+    /* =========================================================================
+       LOW-FIDELITY GRAY-BOX WIREFRAME
+       Strictly neutral grayscale only. No chromatic colors, no external assets.
+       ========================================================================= */
+    :root {
+      --bg-canvas: #fafafa;
+      --bg-surface: #ffffff;
+      --bg-bar: #f4f4f4;
+      --bg-placeholder: #f0f0f0;
+      --bg-subtle: #f2f2f2;
+      --bg-hover: #e6e6e6;
+      --border-hair: #e0e0e0;
+      --border-soft: #d4d4d4;
+      --border-mid: #a3a3a3;
+      --text-primary: #1f1f1f;
+      --text-secondary: #525252;
+      --text-muted: #525252;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --fade-duration: 320ms;
+      --bar-height: 44px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid #1f1f1f;
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 12px;
+      z-index: 2000;
+      padding: 10px 16px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      background-color: #1f1f1f;
+      color: #ffffff;
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .skip-link:focus {
+      top: 8px;
+    }
+
+    /* =========================================================================
+       WHISPER-THIN TOP UTILITY BAR
+       ========================================================================= */
+    .utility-bar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      min-height: var(--bar-height);
+      background-color: var(--bg-bar);
+      border-bottom: 1px solid var(--border-hair);
+      padding: 4px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .utility-brand {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .viewport-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .util-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+
+    .util-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .util-btn[aria-pressed="true"],
+    .util-btn[aria-expanded="true"] {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-soft);
+      font-weight: 600;
+    }
+
+    .util-btn--notes {
+      border-color: var(--border-soft);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 600px) {
+      .utility-bar {
+        padding: 2px 10px;
+        gap: 2px 8px;
+      }
+      .utility-brand {
+        font-size: 10px;
+        order: 1;
+      }
+      .util-btn--notes {
+        order: 2;
+      }
+      .viewport-switcher {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .util-btn {
+        padding: 0 8px;
+        font-size: 10px;
+      }
+    }
+
+    /* =========================================================================
+       STAGE SHELL & DEVICE PREVIEW MODES
+       ========================================================================= */
+    .stage-wrapper {
+      flex: 1 1 auto;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      background-color: var(--bg-canvas);
+      transition: padding 240ms ease;
+    }
+
+    .stage-wrapper.is-framed {
+      padding: clamp(12px, 3vw, 32px) 16px;
+      background-color: var(--bg-subtle);
+      align-items: center;
+    }
+
+    .journal-stage {
+      position: relative;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: width 260ms ease, max-width 260ms ease;
+    }
+
+    .stage-wrapper.is-tablet .journal-stage {
+      width: min(768px, 100%);
+      min-height: min(920px, calc(100dvh - 88px));
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+    }
+
+    .stage-wrapper.is-mobile .journal-stage {
+      width: min(390px, 100%);
+      min-height: min(812px, calc(100dvh - 88px));
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+    }
+
+    /* =========================================================================
+       PERSISTENT FLOATING AUDIO PILL
+       ========================================================================= */
+    .audio-pill {
+      position: absolute;
+      top: clamp(12px, 2vw, 24px);
+      right: clamp(12px, 3vw, 32px);
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px 0 14px;
+      min-height: 44px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-hair);
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-4px);
+      transition: opacity var(--fade-duration) ease, transform var(--fade-duration) ease;
+    }
+
+    .audio-pill.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .audio-pill-toggle {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      border: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 999px;
+    }
+
+    .audio-pill-toggle:hover {
+      background-color: var(--bg-hover);
+    }
+
+    @media (max-width: 600px) {
+      .audio-pill {
+        top: 10px;
+        right: 12px;
+        font-size: 10px;
+      }
+    }
+
+    .stage-wrapper.is-mobile .audio-pill {
+      top: 10px;
+      right: 12px;
+      font-size: 10px;
+    }
+
+    /* =========================================================================
+       JOURNAL CANVAS & FADE-IN / FADE-OUT TRANSITIONS
+       ========================================================================= */
+    .page-viewport {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(56px, 7vh, 80px) clamp(20px, 5vw, 72px) clamp(24px, 4vh, 40px);
+      width: 100%;
+    }
+
+    .stage-wrapper.is-mobile .page-viewport {
+      padding: 58px 20px 20px;
+    }
+
+    .journal-page {
+      width: 100%;
+      max-width: 1040px;
+      display: none;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity var(--fade-duration) ease, transform var(--fade-duration) ease;
+    }
+
+    .journal-page.is-active {
+      display: block;
+    }
+
+    .journal-page.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .journal-page.is-leaving {
+      display: block;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+    }
+
+    /* Sub-step fades (e.g. Photobooth steps) */
+    .substep {
+      display: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 260ms ease, transform 260ms ease;
+    }
+
+    .substep.is-active {
+      display: block;
+    }
+
+    .substep.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .substep.is-leaving {
+      display: block;
+      opacity: 0;
+      transform: translateY(-5px);
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       MINIMAL GRAY-BOX TYPOGRAPHY & PRIMITIVES
+       ========================================================================= */
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .page-title {
+      font-size: clamp(22px, 3vw, 34px);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .quiet-copy {
+      font-size: clamp(14px, 1.3vw, 16px);
+      color: var(--text-secondary);
+      margin: 0;
+      max-width: 46ch;
+    }
+
+    /* 3D / Media Gray Placeholder Box with Ultra-Light Cross Diagonals */
+    .art-box {
+      position: relative;
+      background-color: var(--bg-placeholder);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .art-box-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .art-box-svg line {
+      stroke: #e0e0e0;
+      stroke-width: 1;
+    }
+
+    .art-box-label {
+      position: relative;
+      z-index: 1;
+      background-color: rgba(250, 250, 250, 0.92);
+      border: 1px solid var(--border-hair);
+      padding: 8px 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      max-width: 90%;
+    }
+
+    .art-box-sub {
+      position: relative;
+      z-index: 1;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background-color: rgba(250, 250, 250, 0.88);
+      padding: 2px 8px;
+    }
+
+    /* Minimal Buttons */
+    .wf-btn {
+      min-height: 44px;
+      padding: 0 20px;
+      border: 1px solid var(--text-primary);
+      background-color: var(--text-primary);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 2px;
+      transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+    }
+
+    .wf-btn:hover {
+      background-color: var(--text-secondary);
+      border-color: var(--text-secondary);
+    }
+
+    .wf-btn--ghost {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-mid);
+    }
+
+    .wf-btn--ghost:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--text-primary);
+    }
+
+    .wf-btn--text {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border-color: transparent;
+      padding: 0 12px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .wf-btn--text:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: transparent;
+    }
+
+    .wf-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .wf-pill {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+
+    .wf-pill:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .wf-pill[aria-pressed="true"],
+    .wf-pill[aria-selected="true"] {
+      border-color: var(--text-primary);
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       PAGE 01 · COVER (ARRIVAL)
+       ========================================================================= */
+    .cover-layout {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: clamp(20px, 3.5vh, 36px);
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .cover-art {
+      width: min(380px, 78vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+    }
+
+    .stage-wrapper.is-mobile .cover-art {
+      width: min(240px, 68vw);
+    }
+
+    .cover-title-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cover-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    /* =========================================================================
+       PAGE 02 · MEMORY JOURNAL (WRAPPED-STYLE SCROLL CAROUSEL + ALTERNATING SPREADS)
+       ========================================================================= */
+    .journal-spread-shell {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.8vh, 18px);
+      width: 100%;
+    }
+
+    .wrapped-progress {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      padding: 2px 0;
+    }
+
+    .wrapped-seg {
+      flex: 1 1 0;
+      min-width: 2px;
+      height: 3px;
+      background-color: var(--border-hair);
+      border-radius: 999px;
+      transition: background-color 220ms ease;
+    }
+
+    .wrapped-seg.is-passed {
+      background-color: var(--border-mid);
+    }
+
+    .wrapped-seg.is-current {
+      background-color: var(--text-primary);
+    }
+
+    .memory-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      border-bottom: 1px solid var(--border-hair);
+      padding-bottom: 10px;
+    }
+
+    .chapter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .memory-header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .memory-count {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 56px;
+      text-align: center;
+      letter-spacing: 0.04em;
+    }
+
+    .add-memory-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .memory-carousel {
+      position: relative;
+      width: 100%;
+      height: clamp(360px, 56dvh, 520px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-soft) transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    .memory-carousel:focus {
+      outline: none;
+    }
+
+    .memory-slide {
+      height: 100%;
+      min-height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: clamp(20px, 4.5vw, 56px);
+      align-items: center;
+      align-content: center;
+      padding: 8px 4px;
+      opacity: 0.12;
+      transform: translateY(14px);
+      transition: opacity 380ms ease, transform 380ms ease;
+    }
+
+    .memory-slide.is-above {
+      transform: translateY(-14px);
+    }
+
+    .memory-slide.is-active-slide {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Alternating Left / Right Spreads on Desktop (> 768px):
+       Odd slides (1, 3, 5...): Media LEFT, Note RIGHT
+       Even slides (2, 4, 6...): Note LEFT, Media RIGHT */
+    .memory-slide--odd {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    }
+
+    .memory-slide--odd .spread-media-box {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .memory-slide--odd .spread-editorial {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .memory-slide--even {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .memory-slide--even .spread-editorial {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .memory-slide--even .spread-media-box {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .spread-media-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 410px;
+    }
+
+    .media-corner-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 2;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      padding: 3px 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .media-expand-btn {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      z-index: 2;
+      min-height: 44px;
+      padding: 0 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-mid);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .media-expand-btn:hover {
+      border-color: var(--text-primary);
+      background-color: var(--bg-subtle);
+    }
+
+    .spread-editorial {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .handwritten-note-card {
+      width: 100%;
+      max-width: 44ch;
+      border: 1px dashed var(--border-soft);
+      background-color: var(--bg-canvas);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .handwritten-note-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .handwritten-note-copy {
+      margin: 0;
+      font-size: 14px;
+      font-style: italic;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .spread-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      width: 100%;
+      padding-top: 2px;
+    }
+
+    .placeholder-line {
+      height: 10px;
+      background-color: var(--bg-hover);
+      width: 100%;
+    }
+
+    .placeholder-line.is-short {
+      width: 68%;
+    }
+
+    .slide-cue-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .scroll-cue-btn {
+      min-height: 44px;
+      padding: 0 4px;
+      border: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .scroll-cue-btn:hover {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 768px) {
+      .memory-carousel {
+        height: clamp(410px, 56dvh, 520px);
+      }
+      .memory-slide,
+      .memory-slide--odd,
+      .memory-slide--even {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        align-content: start;
+        padding: 4px 2px;
+      }
+      .memory-slide--odd .spread-media-box,
+      .memory-slide--even .spread-media-box {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      .memory-slide--odd .spread-editorial,
+      .memory-slide--even .spread-editorial {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .spread-media-box {
+        aspect-ratio: 16 / 10;
+        max-height: 220px;
+      }
+      .spread-editorial {
+        gap: 8px;
+      }
+      .handwritten-note-card {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .memory-header-bar {
+        gap: 6px;
+        padding-bottom: 8px;
+      }
+      .chapter-bar .wf-pill {
+        padding: 0 10px;
+        font-size: 11px;
+      }
+      .memory-header-meta {
+        width: 100%;
+        justify-content: space-between;
+        margin-left: 0;
+      }
+      .memory-carousel {
+        height: clamp(390px, 54dvh, 470px);
+      }
+      .spread-media-box {
+        aspect-ratio: 16 / 9;
+        max-height: 175px;
+      }
+    }
+
+    .stage-wrapper.is-tablet .memory-carousel,
+    .stage-wrapper.is-mobile .memory-carousel {
+      height: clamp(410px, 56dvh, 510px);
+    }
+
+    .stage-wrapper.is-tablet .memory-slide,
+    .stage-wrapper.is-tablet .memory-slide--odd,
+    .stage-wrapper.is-tablet .memory-slide--even,
+    .stage-wrapper.is-mobile .memory-slide,
+    .stage-wrapper.is-mobile .memory-slide--odd,
+    .stage-wrapper.is-mobile .memory-slide--even {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      align-content: start;
+      padding: 4px 2px;
+    }
+
+    .stage-wrapper.is-tablet .memory-slide--odd .spread-media-box,
+    .stage-wrapper.is-tablet .memory-slide--even .spread-media-box,
+    .stage-wrapper.is-mobile .memory-slide--odd .spread-media-box,
+    .stage-wrapper.is-mobile .memory-slide--even .spread-media-box {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .stage-wrapper.is-tablet .memory-slide--odd .spread-editorial,
+    .stage-wrapper.is-tablet .memory-slide--even .spread-editorial,
+    .stage-wrapper.is-mobile .memory-slide--odd .spread-editorial,
+    .stage-wrapper.is-mobile .memory-slide--even .spread-editorial {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .stage-wrapper.is-tablet .spread-media-box {
+      aspect-ratio: 16 / 10;
+      max-height: 230px;
+    }
+
+    .stage-wrapper.is-mobile .memory-header-bar {
+      gap: 6px;
+      padding-bottom: 8px;
+    }
+
+    .stage-wrapper.is-mobile .chapter-bar .wf-pill {
+      padding: 0 10px;
+      font-size: 11px;
+    }
+
+    .stage-wrapper.is-mobile .memory-header-meta {
+      width: 100%;
+      justify-content: space-between;
+      margin-left: 0;
+    }
+
+    .stage-wrapper.is-mobile .spread-media-box {
+      aspect-ratio: 16 / 9;
+      max-height: 170px;
+    }
+
+    .stage-wrapper.is-mobile .spread-editorial {
+      gap: 8px;
+    }
+
+    .stage-wrapper.is-mobile .handwritten-note-card {
+      padding: 10px 12px;
+      gap: 6px;
+    }
+
+    /* =========================================================================
+       PAGE 03 · THE MIXTAPE (3D REALISTIC TAPE DECK)
+       ========================================================================= */
+    .mixtape-layout {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(18px, 3vh, 28px);
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .mixtape-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .deck-stage {
+      width: 100%;
+      height: clamp(230px, 44vh, 380px);
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .deck-stage.is-swapping {
+      opacity: 0.45;
+      transform: scale(0.985);
+    }
+
+    .stage-wrapper.is-mobile .deck-stage {
+      height: 220px;
+    }
+
+    .tape-rack {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .transport-strip {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .transport-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .hairline-progress {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .hairline-track {
+      flex: 1;
+      height: 2px;
+      background-color: var(--border-hair);
+      position: relative;
+    }
+
+    .hairline-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 34%;
+      background-color: var(--text-primary);
+      transition: width 260ms ease;
+    }
+
+    /* =========================================================================
+       PAGE 04 · TOGETHER, APART (LDR PHOTOBOOTH — 3 CALM SUB-STEPS)
+       ========================================================================= */
+    .booth-layout {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(18px, 3vh, 28px);
+      text-align: center;
+    }
+
+    .booth-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .booth-step-a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .booth-totem {
+      width: min(260px, 68vw);
+      aspect-ratio: 4 / 3;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 2px;
+      background-color: var(--bg-canvas);
+    }
+
+    .connect-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .code-join-form {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .code-input {
+      min-height: 44px;
+      width: 130px;
+      padding: 0 12px;
+      border: 1px solid var(--border-mid);
+      background-color: var(--bg-surface);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-align: center;
+      text-transform: uppercase;
+      border-radius: 2px;
+    }
+
+    /* Sub-step B: Viewfinder & Countdown */
+    .booth-step-b {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .viewfinder-stage {
+      position: relative;
+      width: 100%;
+      max-width: 620px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .viewfinder-stage.is-overlay {
+      grid-template-columns: 1fr;
+      max-width: 440px;
+    }
+
+    .cam-frame {
+      aspect-ratio: 4 / 3;
+    }
+
+    .viewfinder-stage.is-overlay .cam-frame--partner {
+      display: none;
+    }
+
+    .countdown-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background-color: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--border-mid);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+
+    .countdown-veil.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .countdown-num {
+      font-family: var(--font-mono);
+      font-size: clamp(40px, 8vw, 68px);
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .booth-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .viewfinder-stage {
+        grid-template-columns: 1fr;
+        max-width: 320px;
+      }
+    }
+
+    .stage-wrapper.is-mobile .viewfinder-stage {
+      grid-template-columns: 1fr;
+      max-width: 300px;
+    }
+
+    /* Sub-step C: Keepsake Strip */
+    .booth-step-c {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .strip-artifact {
+      width: min(176px, 48vw);
+      padding: 10px 10px 12px;
+      border: 1px solid var(--border-soft);
+      background-color: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .strip-cut {
+      aspect-ratio: 16 / 10;
+      padding: 6px;
+    }
+
+    .strip-stamp {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding-top: 4px;
+    }
+
+    .strip-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* =========================================================================
+       PAGE 05 · CLOSING NOTE (BACK COVER)
+       ========================================================================= */
+    .closing-layout {
+      max-width: 52ch;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: clamp(20px, 3.5vh, 32px);
+    }
+
+    .seal-art {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+    }
+
+    .letter-block {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    /* =========================================================================
+       BOTTOM SEQUENTIAL NAVIGATION BAR
+       ========================================================================= */
+    .journal-nav {
+      border-top: 1px solid var(--border-hair);
+      padding: 10px clamp(12px, 4vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--bg-surface);
+    }
+
+    .nav-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .nav-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.06em;
+    }
+
+    .nav-dots {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .nav-dot-btn {
+      width: 44px;
+      height: 44px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .nav-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 1px solid var(--border-mid);
+      background-color: transparent;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+
+    .nav-dot-btn[aria-current="step"] .nav-dot {
+      background-color: var(--text-primary);
+      border-color: var(--text-primary);
+      transform: scale(1.25);
+    }
+
+    @media (max-width: 600px) {
+      .nav-dot-btn {
+        width: 34px;
+        min-height: 44px;
+      }
+      .journal-nav .wf-btn {
+        padding: 0 12px;
+        font-size: 11px;
+      }
+    }
+
+    .stage-wrapper.is-mobile .nav-dot-btn {
+      width: 32px;
+      min-height: 44px;
+    }
+
+    .stage-wrapper.is-mobile .journal-nav .wf-btn {
+      padding: 0 12px;
+      font-size: 11px;
+    }
+
+    /* =========================================================================
+       MODAL OVERLAYS: LIGHTBOX & UX NOTES DRAWER
+       ========================================================================= */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      background-color: rgba(255, 255, 255, 0.94);
+      display: none;
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+
+    .overlay-backdrop.is-open {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(16px, 4vw, 48px);
+    }
+
+    .overlay-backdrop.is-visible {
+      opacity: 1;
+    }
+
+    .lightbox-panel {
+      width: min(820px, 100%);
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      padding: clamp(16px, 3vw, 28px);
+      overflow-y: auto;
+    }
+
+    .lightbox-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lightbox-media {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+    }
+
+    .lightbox-video-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .lightbox-video-bar.is-video {
+      display: flex;
+    }
+
+    .lightbox-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* UX Notes Slide-Over Drawer (Hidden by default) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background-color: rgba(31, 31, 31, 0.24);
+      display: none;
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+
+    .drawer-backdrop.is-open {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.is-visible {
+      opacity: 1;
+    }
+
+    .notes-drawer {
+      width: min(420px, 100vw);
+      height: 100%;
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--border-soft);
+      padding: 20px 24px 32px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-hair);
+      padding-bottom: 12px;
+    }
+
+    .note-group {
+      border: 1px dashed var(--border-mid);
+      background-color: var(--bg-canvas);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .note-group h3 {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+    }
+
+    .note-group p, .note-group ul {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .note-group ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* =========================================================================
+       REDUCED MOTION & SHORT VIEWPORT ERGONOMICS
+       ========================================================================= */
+    @media (max-height: 680px) {
+      .cover-art {
+        width: min(220px, 40vh);
+      }
+      .deck-stage {
+        height: min(220px, 38vh);
+      }
+      .memory-carousel {
+        height: clamp(290px, 52vh, 390px);
+      }
+      .spread-media-box {
+        max-height: 280px;
+      }
+      .page-viewport {
+        padding-top: 52px;
+        padding-bottom: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      .memory-carousel {
+        scroll-behavior: auto;
+      }
+      .journal-page,
+      .journal-page.is-visible,
+      .journal-page.is-leaving,
+      .substep,
+      .substep.is-visible,
+      .substep.is-leaving,
+      .memory-slide,
+      .memory-slide.is-above,
+      .memory-slide.is-active-slide {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#journal-stage" class="skip-link">Skip to journal</a>
+
+  <!-- Whisper-Thin Top Utility Bar -->
+  <header class="utility-bar" aria-label="Wireframe controls">
+    <span class="utility-brand">YEAR 4 · WIREFRAME</span>
+
+    <div class="viewport-switcher" role="group" aria-label="Preview viewport width">
+      <button type="button" class="util-btn" data-vp="live" aria-pressed="true">Responsive (Live)</button>
+      <button type="button" class="util-btn" data-vp="tablet" aria-pressed="false">Tablet (768px)</button>
+      <button type="button" class="util-btn" data-vp="mobile" aria-pressed="false">Mobile (390px)</button>
+    </div>
+
+    <button type="button" class="util-btn util-btn--notes" id="open-notes-btn" aria-expanded="false" aria-controls="ux-notes-drawer">
+      UX Notes
+    </button>
+  </header>
+
+  <div class="sr-only" aria-live="polite" id="a11y-announcer"></div>
+
+  <!-- Full-Viewport Sequential Journal Stage -->
+  <div class="stage-wrapper" id="stage-wrapper">
+    <main id="journal-stage" class="journal-stage" tabindex="-1" aria-label="Year 4 interactive journal wireframe">
+
+      <!-- Persistent Minimal Floating Audio Pill -->
+      <div class="audio-pill" id="audio-pill" aria-hidden="true">
+        <span id="audio-pill-label">&#9834; Tape 01 · Playing</span>
+        <button type="button" class="audio-pill-toggle" id="audio-pill-toggle" aria-label="Pause background tape">
+          Pause
+        </button>
+      </div>
+
+      <div class="page-viewport">
+
+        <!-- =================================================================
+             PAGE 01 · COVER (ARRIVAL)
+             ================================================================= -->
+        <section class="journal-page is-active is-visible" data-page="1" data-title="Cover" aria-label="Page 1: Cover">
+          <div class="cover-layout">
+            <div class="art-box cover-art" aria-label="3D art keepsake emblem placeholder">
+              <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="0" y1="0" x2="100" y2="100" />
+                <line x1="100" y1="0" x2="0" y2="100" />
+              </svg>
+              <span class="art-box-label">[ 3D Art Object ]</span>
+              <span class="art-box-sub">Floating Anniversary Keepsake · Pointer Tilt</span>
+            </div>
+
+            <div class="cover-title-group">
+              <p class="kicker">Four Years Together</p>
+              <h1 class="page-title">YEAR 4 — ALIAH</h1>
+              <p class="quiet-copy">Short opening dedication line placeholder — an interactive journal of our memories, music, and moments.</p>
+            </div>
+
+            <div class="cover-actions">
+              <button type="button" class="wf-btn" id="enter-sound-btn">Enter with Sound</button>
+              <button type="button" class="wf-btn wf-btn--text" id="enter-silent-btn">Enter silently</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             PAGE 02 · MEMORY JOURNAL (WRAPPED-STYLE SCROLL CAROUSEL)
+             ================================================================= -->
+        <section class="journal-page" data-page="2" data-title="Memories" aria-label="Page 2: Memory Journal">
+          <div class="journal-spread-shell">
+            <div class="wrapped-progress" id="wrapped-progress" role="progressbar" aria-label="Memory carousel progress" aria-valuemin="1" aria-valuemax="8" aria-valuenow="1"></div>
+
+            <div class="memory-header-bar">
+              <nav class="chapter-bar" aria-label="Relationship chapters">
+                <button type="button" class="wf-pill" data-chapter="0" aria-pressed="true">I · Year 1</button>
+                <button type="button" class="wf-pill" data-chapter="1" aria-pressed="false">II · Year 2</button>
+                <button type="button" class="wf-pill" data-chapter="2" aria-pressed="false">III · Year 3</button>
+                <button type="button" class="wf-pill" data-chapter="3" aria-pressed="false">IV · Year 4</button>
+              </nav>
+
+              <div class="memory-header-meta">
+                <span class="memory-count" id="mem-counter" aria-live="polite">01 / 08</span>
+                <button type="button" class="wf-btn wf-btn--ghost add-memory-btn" id="add-memory-btn">+ Add Memory (8)</button>
+              </div>
+            </div>
+
+            <div class="memory-carousel" id="memory-carousel" tabindex="0" role="region" aria-label="Scrollable memory spreads, 1 of 8">
+              <!-- Slides rendered dynamically from MEMORIES array for variable-N scaling -->
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             PAGE 03 · THE MIXTAPE (3D REALISTIC TAPE PLAYER)
+             ================================================================= -->
+        <section class="journal-page" data-page="3" data-title="Mixtape" aria-label="Page 3: 3D Music Mixtape">
+          <div class="mixtape-layout">
+            <div class="mixtape-header">
+              <p class="kicker">Original Songs · Side A</p>
+              <h2 class="page-title" id="tape-title">Tape 01 — Track Placeholder</h2>
+            </div>
+
+            <div class="art-box deck-stage" id="deck-stage" aria-live="polite">
+              <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="0" y1="0" x2="100" y2="100" />
+                <line x1="100" y1="0" x2="0" y2="100" />
+              </svg>
+              <span class="art-box-label" id="deck-art-label">[ 3D Art Object · Realistic Cassette Deck ]</span>
+              <span class="art-box-sub" id="deck-state-sub">Playing · Tape 01 · Reels spinning</span>
+            </div>
+
+            <div class="tape-rack" role="group" aria-label="Select custom tape">
+              <button type="button" class="wf-pill" data-tape="0" aria-pressed="true">01</button>
+              <button type="button" class="wf-pill" data-tape="1" aria-pressed="false">02</button>
+              <button type="button" class="wf-pill" data-tape="2" aria-pressed="false">03</button>
+              <button type="button" class="wf-pill" data-tape="3" aria-pressed="false">04</button>
+            </div>
+
+            <div class="transport-strip">
+              <div class="transport-controls" role="group" aria-label="Tape transport controls">
+                <button type="button" class="wf-btn wf-btn--ghost" id="tape-prev-btn">Prev</button>
+                <button type="button" class="wf-btn" id="tape-play-btn">Pause</button>
+                <button type="button" class="wf-btn wf-btn--ghost" id="tape-eject-btn">Eject / Swap</button>
+                <button type="button" class="wf-btn wf-btn--ghost" id="tape-next-btn">Next</button>
+              </div>
+              <div class="hairline-progress" aria-label="Track playback progress">
+                <span id="tape-elapsed">01:12</span>
+                <div class="hairline-track" aria-hidden="true">
+                  <div class="hairline-fill" id="tape-progress-fill"></div>
+                </div>
+                <span>03:28</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             PAGE 04 · TOGETHER, APART (LDR COUPLE PHOTOBOOTH)
+             ================================================================= -->
+        <section class="journal-page" data-page="4" data-title="Photobooth" aria-label="Page 4: LDR Couple Photobooth">
+          <div class="booth-layout">
+            <div class="booth-header">
+              <p class="kicker">Two Devices · One Frame</p>
+              <h2 class="page-title">LDR Couple Photobooth</h2>
+            </div>
+
+            <!-- Sub-step A: Connect -->
+            <div class="substep is-active is-visible" id="booth-step-a" aria-label="Step 1: Connect devices">
+              <div class="booth-step-a">
+                <div class="art-box booth-totem">
+                  <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <line x1="0" y1="0" x2="100" y2="100" />
+                    <line x1="100" y1="0" x2="0" y2="100" />
+                  </svg>
+                  <span class="art-box-label">[ 3D Art Object · Dual Lens Totem ]</span>
+                  <span class="art-box-sub" id="booth-mode-sub">Real-Time Synced Room</span>
+                </div>
+
+                <div class="mode-switch" role="group" aria-label="Capture sync mode">
+                  <button type="button" class="wf-pill" data-booth-mode="realtime" aria-pressed="true">Real-Time Synced</button>
+                  <button type="button" class="wf-pill" data-booth-mode="async" aria-pressed="false">Async Turn-Based</button>
+                </div>
+
+                <div class="connect-actions">
+                  <button type="button" class="wf-btn" id="create-room-btn">Create Room</button>
+                  <form class="code-join-form" id="join-room-form">
+                    <label for="room-code-input" class="sr-only">6-digit room code</label>
+                    <input id="room-code-input" class="code-input" type="text" maxlength="6" placeholder="482910" aria-label="6-digit room code" />
+                    <button type="submit" class="wf-btn wf-btn--ghost">Join</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-step B: Frame & Capture -->
+            <div class="substep" id="booth-step-b" aria-label="Step 2: Frame and capture">
+              <div class="booth-step-b">
+                <div class="viewfinder-stage" id="viewfinder-stage">
+                  <div class="art-box cam-frame cam-frame--you">
+                    <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                      <line x1="0" y1="0" x2="100" y2="100" />
+                      <line x1="100" y1="0" x2="0" y2="100" />
+                    </svg>
+                    <span class="art-box-label">[ Camera · You ]</span>
+                    <span class="art-box-sub" id="mirror-state-sub">Mirrored self-view</span>
+                  </div>
+                  <div class="art-box cam-frame cam-frame--partner">
+                    <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                      <line x1="0" y1="0" x2="100" y2="100" />
+                      <line x1="100" y1="0" x2="0" y2="100" />
+                    </svg>
+                    <span class="art-box-label">[ Camera · Aliah ]</span>
+                    <span class="art-box-sub">Partner live / ghost frame</span>
+                  </div>
+
+                  <div class="countdown-veil" id="countdown-veil" aria-live="assertive">
+                    <span class="kicker" id="countdown-status">Syncing shutter</span>
+                    <span class="countdown-num" id="countdown-num">3</span>
+                  </div>
+                </div>
+
+                <div class="booth-toolbar">
+                  <div class="mode-switch" role="group" aria-label="Framing layout">
+                    <button type="button" class="wf-pill" data-frame="split" aria-pressed="true">Split</button>
+                    <button type="button" class="wf-pill" data-frame="overlay" aria-pressed="false">Overlay</button>
+                  </div>
+                  <button type="button" class="wf-btn wf-btn--ghost" id="mirror-toggle-btn" aria-pressed="true">Mirror: On</button>
+                  <button type="button" class="wf-btn" id="capture-btn">Capture 4-Cut</button>
+                  <button type="button" class="wf-btn wf-btn--text" id="booth-back-a-btn">Back</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-step C: Keepsake Strip -->
+            <div class="substep" id="booth-step-c" aria-label="Step 3: Keepsake strip">
+              <div class="booth-step-c">
+                <div class="strip-artifact" aria-label="4-cut keepsake photo strip placeholder">
+                  <div class="art-box strip-cut"><span class="art-box-label">01</span></div>
+                  <div class="art-box strip-cut"><span class="art-box-label">02</span></div>
+                  <div class="art-box strip-cut"><span class="art-box-label">03</span></div>
+                  <div class="art-box strip-cut"><span class="art-box-label">04</span></div>
+                  <div class="strip-stamp">Year 4 · Aliah &amp; You</div>
+                </div>
+
+                <div class="strip-actions">
+                  <button type="button" class="wf-btn" id="download-strip-btn">Download PNG</button>
+                  <button type="button" class="wf-btn wf-btn--ghost" id="retake-strip-btn">Take Another</button>
+                  <button type="button" class="wf-btn wf-btn--text" id="booth-reset-btn">Back to Room</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             PAGE 05 · CLOSING NOTE (BACK COVER)
+             ================================================================= -->
+        <section class="journal-page" data-page="5" data-title="Closing" aria-label="Page 5: Closing Note">
+          <div class="closing-layout">
+            <div class="art-box seal-art" aria-label="3D keepsake wax seal placeholder">
+              <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="0" y1="0" x2="100" y2="100" />
+                <line x1="100" y1="0" x2="0" y2="100" />
+              </svg>
+              <span class="art-box-label">[ 3D Seal ]</span>
+            </div>
+
+            <div class="cover-title-group">
+              <p class="kicker">Happy 4th Anniversary</p>
+              <h2 class="page-title">For Year 5 and Beyond</h2>
+            </div>
+
+            <div class="letter-block" aria-label="Closing dedication letter placeholder">
+              <div class="placeholder-line"></div>
+              <div class="placeholder-line"></div>
+              <div class="placeholder-line"></div>
+              <div class="placeholder-line is-short"></div>
+            </div>
+
+            <button type="button" class="wf-btn wf-btn--ghost" id="return-cover-btn">Return to Cover</button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Bottom Sequential Navigation Bar -->
+      <nav class="journal-nav" aria-label="Journal page navigation">
+        <button type="button" class="wf-btn wf-btn--ghost" id="nav-prev-btn" disabled>&larr; Prev</button>
+
+        <div class="nav-center">
+          <span class="nav-label" id="nav-page-label">01 / 05 · Cover</span>
+          <div class="nav-dots" role="group" aria-label="Jump to page">
+            <button type="button" class="nav-dot-btn" data-jump="1" aria-label="Page 1: Cover" aria-current="step"><span class="nav-dot"></span></button>
+            <button type="button" class="nav-dot-btn" data-jump="2" aria-label="Page 2: Memories"><span class="nav-dot"></span></button>
+            <button type="button" class="nav-dot-btn" data-jump="3" aria-label="Page 3: Mixtape"><span class="nav-dot"></span></button>
+            <button type="button" class="nav-dot-btn" data-jump="4" aria-label="Page 4: Photobooth"><span class="nav-dot"></span></button>
+            <button type="button" class="nav-dot-btn" data-jump="5" aria-label="Page 5: Closing"><span class="nav-dot"></span></button>
+          </div>
+        </div>
+
+        <button type="button" class="wf-btn wf-btn--ghost" id="nav-next-btn">Next &rarr;</button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       LIGHTBOX / VIDEO OVERLAY (PAGE 02 EXPAND STATE)
+       ======================================================================= -->
+  <div class="overlay-backdrop" id="lightbox-modal" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+    <div class="lightbox-panel">
+      <div class="lightbox-top">
+        <span class="kicker" id="lightbox-meta">Oct 2022 · Photo</span>
+        <button type="button" class="wf-btn wf-btn--ghost" id="close-lightbox-btn">Close [Esc]</button>
+      </div>
+
+      <div class="art-box lightbox-media">
+        <svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="0" x2="100" y2="100" />
+          <line x1="100" y1="0" x2="0" y2="100" />
+        </svg>
+        <span class="art-box-label" id="lightbox-art-label">[ Expanded Memory Frame ]</span>
+        <span class="art-box-sub" id="lightbox-art-sub">Full-bleed inspection view</span>
+      </div>
+
+      <div class="lightbox-video-bar" id="lightbox-video-bar">
+        <span>[ Play / Pause ]</span>
+        <div class="hairline-track" aria-hidden="true"><div class="hairline-fill" style="width: 42%;"></div></div>
+        <span>00:18 / 00:42</span>
+      </div>
+
+      <div class="lightbox-bottom">
+        <h3 class="page-title" id="lightbox-title" style="font-size: 20px;">Memory Title</h3>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="wf-btn wf-btn--ghost" id="lb-prev-btn">Prev</button>
+          <button type="button" class="wf-btn wf-btn--ghost" id="lb-next-btn">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       UX & TECHNICAL NOTES SLIDE-OVER DRAWER (HIDDEN BY DEFAULT)
+       ======================================================================= -->
+  <div class="drawer-backdrop" id="notes-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
+    <aside class="notes-drawer" id="ux-notes-drawer">
+      <div class="drawer-head">
+        <h2 class="kicker" id="drawer-heading" style="color: #1f1f1f;">UX &amp; Architecture Notes</h2>
+        <button type="button" class="wf-btn wf-btn--ghost" id="close-notes-btn">Close [Esc]</button>
+      </div>
+
+      <div class="note-group">
+        <h3>Sequential Journal Pacing</h3>
+        <p>One focused spread per screen with fade-in/out transitions instead of vertical scroll clutter. Supports clicks, touch swipe (&ge;48px), and Left/Right arrow keys.</p>
+      </div>
+
+      <div class="note-group">
+        <h3>Page 02 · Wrapped-Style Scroll Carousel (Variable N)</h3>
+        <ul>
+          <li><strong>Scroll-Driven Alternating Spreads:</strong> Uses <code>scroll-snap-type: y mandatory</code> inside Page 02 paired with <code>IntersectionObserver</code> (threshold <code>0.55</code>) to fade in the centered slide while odd/even spreads alternate Media Left/Right (stacking cleanly on &le;768px).</li>
+          <li><strong>Variable-N Media Scaling:</strong> Data-driven slide list supports any undefined count of photos &amp; videos (demoed with <code>[ + Add Memory (N) ]</code> and segmented progress bar); production build lazy-loads media +/-2 slides around the active index and disposes offscreen video/3D textures.</li>
+          <li><strong>Scroll-Snap Accessibility:</strong> Supports wheel, touch, <code>ArrowUp</code>/<code>ArrowDown</code> keys on Page 02, chapter jump pills, Lightbox <code>Escape</code> focus restore, and disables vertical drift under <code>prefers-reduced-motion</code>.</li>
+        </ul>
+      </div>
+
+      <div class="note-group">
+        <h3>3D Art Objects &amp; Performance</h3>
+        <ul>
+          <li>Lazy-load Three.js + compressed .glb assets per page; dispose or pause offscreen loops.</li>
+          <li>Mobile LOD: cap pixelRatio &le; 1.5 and provide CSS-3D / SVG fallback when <code>prefers-reduced-motion</code> or low-power mode is active.</li>
+        </ul>
+      </div>
+
+      <div class="note-group">
+        <h3>Persistent Audio Across Pages</h3>
+        <p><code>AudioContext</code> unlocks once on Cover <em>[Enter with Sound]</em> (iOS Safari requirement). Corner pill stays mounted across pages and auto-ducks if a Memory video plays sound.</p>
+      </div>
+
+      <div class="note-group">
+        <h3>LDR Photobooth (Real-Time vs. Async)</h3>
+        <ul>
+          <li><strong>Real-Time Synced:</strong> WebRTC + room code signaling, synced 3-2-1 shutter, capturing crisp local <code>&lt;video&gt;</code> frames rather than compressed remote streams.</li>
+          <li><strong>Async Turn-Based:</strong> Partner A snaps half-frames with ghost guide; Partner B completes matching side later via client-side Canvas stitch.</li>
+          <li><strong>iOS Safari / WebView:</strong> Requires HTTPS, <code>playsinline muted</code>, WebView escape prompt, and intentional Canvas mirror handling.</li>
+        </ul>
+      </div>
+
+      <div class="note-group">
+        <h3>Accessibility Baseline</h3>
+        <ul>
+          <li>Minimum 44&times;44px interactive hit targets on all controls and dots.</li>
+          <li><code>aria-live="polite"</code> announcements for page turns, tape swaps, and countdowns.</li>
+          <li>High-contrast focus rings, modal Escape handling, and focus restoration.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      const PAGE_TITLES = ["Cover", "Memories", "Mixtape", "Photobooth", "Closing"];
+      const FADE_MS = 220;
+
+      const MEMORIES = [
+        { chapter: 0, type: "PHOTO", date: "Oct 2022 · Chapter I", title: "First Rainy Coffee Date", sub: "Photo frame · Gentle 3D parallax", note: "Handwritten note placeholder — where four years quietly began." },
+        { chapter: 0, type: "VIDEO", date: "Dec 2022 · Chapter I", title: "Late Night Train Ride", sub: "Looping clip · Muted inline preview", note: "Handwritten note placeholder — city lights passing outside the window." },
+        { chapter: 1, type: "PHOTO", date: "Aug 2023 · Chapter II", title: "First Airport Pickup", sub: "Photo frame · Subtle depth tilt", note: "Handwritten note placeholder — waiting by arrivals with two coffees." },
+        { chapter: 1, type: "VIDEO", date: "Nov 2023 · Chapter II", title: "Kitchen Midnight Song", sub: "Video clip · Tap Expand for audio", note: "Handwritten note placeholder — laughing over a burned grilled cheese." },
+        { chapter: 2, type: "VIDEO", date: "Jun 2024 · Chapter III", title: "Summer Roadtrip Laughs", sub: "Video clip · Auto-ducks background tape", note: "Handwritten note placeholder — wrong exit, best scenic detour." },
+        { chapter: 2, type: "PHOTO", date: "Oct 2024 · Chapter III", title: "Year 3 Dinner Booth", sub: "Photo frame · Keepsake caption", note: "Handwritten note placeholder — scribbled timeline on the paper napkin." },
+        { chapter: 3, type: "PHOTO", date: "May 2025 · Chapter IV", title: "Care Package Unboxing", sub: "Photo frame · Subtle 3D tilt", note: "Handwritten note placeholder — miles apart, still opening gifts together." },
+        { chapter: 3, type: "VIDEO", date: "Dec 2026 · Chapter IV", title: "Four Years of Us", sub: "Video clip · Latest chapter", note: "Handwritten note placeholder — ready for Year 5 and beyond." }
+      ];
+
+      const TAPES = [
+        { num: "01", title: "Tape 01 — Late October Demo", duration: "03:28", elapsed: "01:12", pct: 34 },
+        { num: "02", title: "Tape 02 — Voice Note Interlude", duration: "02:45", elapsed: "00:48", pct: 29 },
+        { num: "03", title: "Tape 03 — Miles Between Cities", duration: "04:06", elapsed: "02:04", pct: 50 },
+        { num: "04", title: "Tape 04 — Year Four Waltz", duration: "03:52", elapsed: "00:19", pct: 8 }
+      ];
+
+      const state = {
+        page: 1,
+        isTransitioning: false,
+        chapter: 0,
+        memIdx: 0,
+        tapeIdx: 0,
+        isPlaying: false,
+        audioUnlocked: false,
+        isSwappingTape: false,
+        boothStep: "a",
+        boothMode: "realtime",
+        frameMode: "split",
+        mirrored: true,
+        isCounting: false
+      };
+
+      const announcer = document.getElementById("a11y-announcer");
+      const stageWrapper = document.getElementById("stage-wrapper");
+      const journalStage = document.getElementById("journal-stage");
+      const pages = Array.from(document.querySelectorAll(".journal-page"));
+      const navPrevBtn = document.getElementById("nav-prev-btn");
+      const navNextBtn = document.getElementById("nav-next-btn");
+      const navPageLabel = document.getElementById("nav-page-label");
+      const navDots = Array.from(document.querySelectorAll(".nav-dot-btn"));
+      const audioPill = document.getElementById("audio-pill");
+      const audioPillLabel = document.getElementById("audio-pill-label");
+      const audioPillToggle = document.getElementById("audio-pill-toggle");
+
+      function announce(msg) {
+        announcer.textContent = "";
+        window.requestAnimationFrame(() => {
+          announcer.textContent = msg;
+        });
+      }
+
+      function prefersReducedMotion() {
+        return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      }
+
+      /* -------------------------------------------------------------------
+         VIEWPORT PREVIEW SWITCHER
+         ------------------------------------------------------------------- */
+      const vpButtons = Array.from(document.querySelectorAll("[data-vp]"));
+      vpButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const vp = btn.getAttribute("data-vp");
+          vpButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          stageWrapper.classList.remove("is-framed", "is-tablet", "is-mobile");
+          if (vp === "tablet") {
+            stageWrapper.classList.add("is-framed", "is-tablet");
+          } else if (vp === "mobile") {
+            stageWrapper.classList.add("is-framed", "is-mobile");
+          }
+          if (state.page === 2) {
+            window.requestAnimationFrame(() => realignCarousel(false));
+          }
+          announce("Preview viewport switched to " + btn.textContent.trim());
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         SEQUENTIAL FADE-IN / FADE-OUT PAGE TRANSITIONS
+         ------------------------------------------------------------------- */
+      function updateNavUI() {
+        const idx = state.page;
+        navPageLabel.textContent = "0" + idx + " / 05 · " + PAGE_TITLES[idx - 1];
+        navPrevBtn.disabled = idx === 1;
+        navNextBtn.disabled = idx === 5;
+        navDots.forEach((dot) => {
+          const target = Number(dot.getAttribute("data-jump"));
+          if (target === idx) {
+            dot.setAttribute("aria-current", "step");
+          } else {
+            dot.removeAttribute("aria-current");
+          }
+        });
+      }
+
+      function goToPage(targetPage) {
+        if (targetPage < 1 || targetPage > 5 || targetPage === state.page || state.isTransitioning) {
+          return;
+        }
+        const outgoing = pages[state.page - 1];
+        const incoming = pages[targetPage - 1];
+        state.page = targetPage;
+        updateNavUI();
+
+        if (prefersReducedMotion()) {
+          outgoing.classList.remove("is-active", "is-visible", "is-leaving");
+          incoming.classList.add("is-active", "is-visible");
+          if (targetPage === 2) {
+            realignCarousel(false);
+            observeMemorySlides();
+            updateMemoryUI(state.memIdx);
+          }
+          announce("Page " + targetPage + " of 5: " + PAGE_TITLES[targetPage - 1]);
+          return;
+        }
+
+        state.isTransitioning = true;
+        outgoing.classList.remove("is-visible");
+        outgoing.classList.add("is-leaving");
+
+        window.setTimeout(() => {
+          outgoing.classList.remove("is-active", "is-leaving");
+          incoming.classList.add("is-active");
+          void incoming.offsetWidth;
+          incoming.classList.add("is-visible");
+          if (targetPage === 2) {
+            realignCarousel(false);
+            observeMemorySlides();
+            updateMemoryUI(state.memIdx);
+          }
+          state.isTransitioning = false;
+          announce("Page " + targetPage + " of 5: " + PAGE_TITLES[targetPage - 1]);
+        }, FADE_MS);
+      }
+
+      navPrevBtn.addEventListener("click", () => goToPage(state.page - 1));
+      navNextBtn.addEventListener("click", () => goToPage(state.page + 1));
+      navDots.forEach((dot) => {
+        dot.addEventListener("click", () => goToPage(Number(dot.getAttribute("data-jump"))));
+      });
+
+      /* Cover CTAs & Closing CTA */
+      document.getElementById("enter-sound-btn").addEventListener("click", () => {
+        state.audioUnlocked = true;
+        state.isPlaying = true;
+        syncAudioUI();
+        goToPage(2);
+      });
+
+      document.getElementById("enter-silent-btn").addEventListener("click", () => {
+        state.audioUnlocked = false;
+        state.isPlaying = false;
+        syncAudioUI();
+        goToPage(2);
+      });
+
+      document.getElementById("return-cover-btn").addEventListener("click", () => goToPage(1));
+
+      /* Touch Swipe Navigation */
+      let touchStartX = null;
+      let touchStartY = null;
+      journalStage.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      journalStage.addEventListener("touchend", (e) => {
+        if (touchStartX === null || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartX = null;
+        touchStartY = null;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) goToPage(state.page + 1);
+          else goToPage(state.page - 1);
+        }
+      }, { passive: true });
+
+      /* -------------------------------------------------------------------
+         PERSISTENT AUDIO PILL + MIXTAPE (PAGE 03)
+         ------------------------------------------------------------------- */
+      const tapeTitleEl = document.getElementById("tape-title");
+      const deckStageEl = document.getElementById("deck-stage");
+      const deckStateSubEl = document.getElementById("deck-state-sub");
+      const tapePlayBtn = document.getElementById("tape-play-btn");
+      const tapeEjectBtn = document.getElementById("tape-eject-btn");
+      const tapeElapsedEl = document.getElementById("tape-elapsed");
+      const tapeFillEl = document.getElementById("tape-progress-fill");
+      const tapeButtons = Array.from(document.querySelectorAll("[data-tape]"));
+
+      function syncAudioUI() {
+        const t = TAPES[state.tapeIdx];
+        tapeTitleEl.textContent = t.title;
+        tapeElapsedEl.textContent = t.elapsed;
+        tapeFillEl.style.width = t.pct + "%";
+        tapePlayBtn.textContent = state.isPlaying ? "Pause" : "Play";
+
+        if (state.isSwappingTape) {
+          deckStateSubEl.textContent = "Ejecting & loading Tape " + t.num + "...";
+        } else if (state.isPlaying) {
+          deckStateSubEl.textContent = "Playing · Tape " + t.num + " · Reels spinning";
+        } else {
+          deckStateSubEl.textContent = "Paused · Tape " + t.num + " · Ready";
+        }
+
+        tapeButtons.forEach((b) => {
+          b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-tape")) === state.tapeIdx));
+        });
+
+        const showPill = state.audioUnlocked || state.isPlaying;
+        audioPill.classList.toggle("is-visible", showPill);
+        audioPill.setAttribute("aria-hidden", String(!showPill));
+        audioPillLabel.innerHTML = "&#9834; Tape " + t.num + " · " + (state.isPlaying ? "Playing" : "Paused");
+        audioPillToggle.textContent = state.isPlaying ? "Pause" : "Play";
+        audioPillToggle.setAttribute("aria-label", (state.isPlaying ? "Pause" : "Play") + " Tape " + t.num);
+      }
+
+      function togglePlayback() {
+        state.audioUnlocked = true;
+        state.isPlaying = !state.isPlaying;
+        syncAudioUI();
+        announce("Tape " + TAPES[state.tapeIdx].num + (state.isPlaying ? " playing" : " paused"));
+      }
+
+      function swapToTape(idx) {
+        state.tapeIdx = (idx + TAPES.length) % TAPES.length;
+        state.audioUnlocked = true;
+        state.isSwappingTape = true;
+        deckStageEl.classList.add("is-swapping");
+        syncAudioUI();
+        announce("Swapping to " + TAPES[state.tapeIdx].title);
+
+        window.setTimeout(() => {
+          state.isSwappingTape = false;
+          state.isPlaying = true;
+          deckStageEl.classList.remove("is-swapping");
+          syncAudioUI();
+        }, prefersReducedMotion() ? 20 : 520);
+      }
+
+      audioPillToggle.addEventListener("click", togglePlayback);
+      tapePlayBtn.addEventListener("click", togglePlayback);
+      document.getElementById("tape-prev-btn").addEventListener("click", () => swapToTape(state.tapeIdx - 1));
+      document.getElementById("tape-next-btn").addEventListener("click", () => swapToTape(state.tapeIdx + 1));
+      tapeEjectBtn.addEventListener("click", () => {
+        state.isSwappingTape = !state.isSwappingTape;
+        deckStageEl.classList.toggle("is-swapping", state.isSwappingTape);
+        if (state.isSwappingTape) {
+          state.isPlaying = false;
+        }
+        syncAudioUI();
+        announce(state.isSwappingTape ? "Tape ejected. Choose a cassette to load." : "Tape loaded.");
+      });
+      tapeButtons.forEach((b) => {
+        b.addEventListener("click", () => swapToTape(Number(b.getAttribute("data-tape"))));
+      });
+
+      /* -------------------------------------------------------------------
+         PAGE 02 · WRAPPED-STYLE SCROLL CAROUSEL & LIGHTBOX (VARIABLE N)
+         ------------------------------------------------------------------- */
+      const chapterButtons = Array.from(document.querySelectorAll("[data-chapter]"));
+      const memoryCarousel = document.getElementById("memory-carousel");
+      const wrappedProgress = document.getElementById("wrapped-progress");
+      const memCounter = document.getElementById("mem-counter");
+      const addMemoryBtn = document.getElementById("add-memory-btn");
+
+      let slideObserver = null;
+
+      function pad2(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      function createSlideElement(item, idx, total) {
+        const isOdd = idx % 2 === 0;
+        const slide = document.createElement("article");
+        slide.className = "memory-slide " + (isOdd ? "memory-slide--odd" : "memory-slide--even");
+        if (idx === state.memIdx) slide.classList.add("is-active-slide");
+        else if (idx < state.memIdx) slide.classList.add("is-above");
+        slide.setAttribute("data-slide-idx", String(idx));
+        slide.setAttribute("data-chapter-idx", String(item.chapter));
+        slide.setAttribute("aria-label", "Memory " + (idx + 1) + " of " + total + ": " + item.title);
+
+        const mediaBox = document.createElement("div");
+        mediaBox.className = "art-box spread-media-box";
+        mediaBox.innerHTML =
+          '<svg class="art-box-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+          '<line x1="0" y1="0" x2="100" y2="100" />' +
+          '<line x1="100" y1="0" x2="0" y2="100" />' +
+          "</svg>";
+
+        const tag = document.createElement("span");
+        tag.className = "media-corner-tag";
+        tag.textContent = "[ " + item.type + " ]";
+
+        const label = document.createElement("span");
+        label.className = "art-box-label";
+        label.textContent = "[ 3D Framed Memory · " + (item.type === "VIDEO" ? "Video" : "Photo") + " ]";
+
+        const sub = document.createElement("span");
+        sub.className = "art-box-sub";
+        sub.textContent = item.sub;
+
+        const expandBtn = document.createElement("button");
+        expandBtn.type = "button";
+        expandBtn.className = "media-expand-btn";
+        expandBtn.setAttribute("data-expand-idx", String(idx));
+        expandBtn.setAttribute("aria-label", "Expand " + item.title);
+        expandBtn.textContent = "Expand";
+
+        mediaBox.appendChild(tag);
+        mediaBox.appendChild(label);
+        mediaBox.appendChild(sub);
+        mediaBox.appendChild(expandBtn);
+
+        const editorial = document.createElement("div");
+        editorial.className = "spread-editorial";
+
+        const dateEl = document.createElement("p");
+        dateEl.className = "kicker";
+        dateEl.textContent = item.date;
+
+        const titleEl = document.createElement("h2");
+        titleEl.className = "page-title";
+        titleEl.textContent = item.title;
+
+        const noteCard = document.createElement("div");
+        noteCard.className = "handwritten-note-card";
+
+        const noteLabel = document.createElement("span");
+        noteLabel.className = "handwritten-note-label";
+        noteLabel.textContent = "Handwritten Note · " + pad2(idx + 1);
+
+        const noteCopy = document.createElement("p");
+        noteCopy.className = "handwritten-note-copy";
+        noteCopy.textContent = item.note;
+
+        const lines = document.createElement("div");
+        lines.className = "spread-lines";
+        lines.setAttribute("aria-label", "Journal entry placeholder");
+        lines.innerHTML = '<div class="placeholder-line"></div><div class="placeholder-line is-short"></div>';
+
+        noteCard.appendChild(noteLabel);
+        noteCard.appendChild(noteCopy);
+        noteCard.appendChild(lines);
+
+        editorial.appendChild(dateEl);
+        editorial.appendChild(titleEl);
+        editorial.appendChild(noteCard);
+
+        const cueRow = document.createElement("div");
+        cueRow.className = "slide-cue-row";
+
+        if (idx === 0) {
+          const scrollCue = document.createElement("button");
+          scrollCue.type = "button";
+          scrollCue.className = "scroll-cue-btn";
+          scrollCue.setAttribute("data-scroll-next", "1");
+          scrollCue.innerHTML = "Scroll down &darr;";
+          cueRow.appendChild(scrollCue);
+        }
+
+        if (idx === total - 1) {
+          const continueBtn = document.createElement("button");
+          continueBtn.type = "button";
+          continueBtn.className = "wf-btn wf-btn--ghost";
+          continueBtn.setAttribute("data-continue-mixtape", "1");
+          continueBtn.innerHTML = "Continue to 03 Mixtape &rarr;";
+          cueRow.appendChild(continueBtn);
+        }
+
+        if (cueRow.children.length > 0) {
+          editorial.appendChild(cueRow);
+        }
+
+        slide.appendChild(mediaBox);
+        slide.appendChild(editorial);
+        return slide;
+      }
+
+      function renderCarousel() {
+        const total = MEMORIES.length;
+        memoryCarousel.innerHTML = "";
+        wrappedProgress.innerHTML = "";
+
+        MEMORIES.forEach((item, idx) => {
+          memoryCarousel.appendChild(createSlideElement(item, idx, total));
+          const seg = document.createElement("div");
+          seg.className = "wrapped-seg";
+          wrappedProgress.appendChild(seg);
+        });
+
+        wrappedProgress.setAttribute("aria-valuemax", String(total));
+        addMemoryBtn.textContent = "+ Add Memory (" + total + ")";
+        observeMemorySlides();
+        updateMemoryUI(state.memIdx);
+      }
+
+      function observeMemorySlides() {
+        if (slideObserver) {
+          slideObserver.disconnect();
+        }
+        const slides = Array.from(memoryCarousel.querySelectorAll(".memory-slide"));
+        if (!("IntersectionObserver" in window)) return;
+
+        slideObserver = new IntersectionObserver((entries) => {
+          let bestEntry = null;
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+              if (!bestEntry || entry.intersectionRatio > bestEntry.intersectionRatio) {
+                bestEntry = entry;
+              }
+            }
+          });
+          if (bestEntry) {
+            const idx = Number(bestEntry.target.getAttribute("data-slide-idx"));
+            if (!Number.isNaN(idx)) {
+              updateMemoryUI(idx);
+            }
+          }
+        }, {
+          root: memoryCarousel,
+          threshold: [0.55]
+        });
+
+        slides.forEach((s) => slideObserver.observe(s));
+      }
+
+      function updateMemoryUI(activeIdx) {
+        const total = MEMORIES.length;
+        const idx = Math.max(0, Math.min(total - 1, activeIdx));
+        state.memIdx = idx;
+        state.chapter = MEMORIES[idx].chapter;
+
+        const slides = Array.from(memoryCarousel.querySelectorAll(".memory-slide"));
+        slides.forEach((slide, i) => {
+          slide.classList.toggle("is-active-slide", i === idx);
+          slide.classList.toggle("is-above", i < idx);
+        });
+
+        const segs = Array.from(wrappedProgress.querySelectorAll(".wrapped-seg"));
+        segs.forEach((seg, i) => {
+          seg.classList.toggle("is-current", i === idx);
+          seg.classList.toggle("is-passed", i < idx);
+        });
+        wrappedProgress.setAttribute("aria-valuenow", String(idx + 1));
+
+        memCounter.textContent = pad2(idx + 1) + " / " + pad2(total);
+        memoryCarousel.setAttribute("aria-label", "Scrollable memory spreads, " + (idx + 1) + " of " + total);
+
+        chapterButtons.forEach((b) => {
+          b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-chapter")) === state.chapter));
+        });
+      }
+
+      function realignCarousel(smooth) {
+        const slides = Array.from(memoryCarousel.querySelectorAll(".memory-slide"));
+        const target = slides[state.memIdx];
+        if (!target) return;
+        memoryCarousel.scrollTo({
+          top: target.offsetTop,
+          behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto"
+        });
+      }
+
+      function scrollToSlide(targetIdx, smooth = true) {
+        const clamped = Math.max(0, Math.min(MEMORIES.length - 1, targetIdx));
+        const slides = Array.from(memoryCarousel.querySelectorAll(".memory-slide"));
+        const target = slides[clamped];
+        if (!target) return;
+        updateMemoryUI(clamped);
+        memoryCarousel.scrollTo({
+          top: target.offsetTop,
+          behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto"
+        });
+        announce("Memory " + (clamped + 1) + " of " + MEMORIES.length + ": " + MEMORIES[clamped].title);
+      }
+
+      chapterButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ch = Number(btn.getAttribute("data-chapter"));
+          const firstIdx = MEMORIES.findIndex((m) => m.chapter === ch);
+          if (firstIdx !== -1) {
+            scrollToSlide(firstIdx, true);
+            announce("Chapter " + (ch + 1) + " selected");
+          }
+        });
+      });
+
+      addMemoryBtn.addEventListener("click", () => {
+        const nextNum = MEMORIES.length + 1;
+        const ch = state.chapter;
+        const roman = ["I", "II", "III", "IV"][ch] || "IV";
+        const type = nextNum % 2 === 1 ? "PHOTO" : "VIDEO";
+        MEMORIES.push({
+          chapter: ch,
+          type: type,
+          date: "New Entry · Chapter " + roman,
+          title: "Added Memory #" + nextNum,
+          sub: type === "VIDEO" ? "Video clip · Dynamically appended" : "Photo frame · Dynamically appended",
+          note: "Handwritten note placeholder — carousel scales to any undefined count (" + nextNum + ")."
+        });
+        const prevScrollTop = memoryCarousel.scrollTop;
+        state.memIdx = MEMORIES.length - 1;
+        renderCarousel();
+        memoryCarousel.scrollTop = prevScrollTop;
+        realignCarousel(true);
+        announce("Added memory " + nextNum + " of " + MEMORIES.length);
+      });
+
+      memoryCarousel.addEventListener("click", (e) => {
+        const expandBtn = e.target.closest("[data-expand-idx]");
+        if (expandBtn) {
+          state.memIdx = Number(expandBtn.getAttribute("data-expand-idx"));
+          updateMemoryUI(state.memIdx);
+          openLightbox(expandBtn);
+          return;
+        }
+        if (e.target.closest("[data-scroll-next]")) {
+          scrollToSlide(state.memIdx + 1, true);
+          return;
+        }
+        if (e.target.closest("[data-continue-mixtape]")) {
+          goToPage(3);
+        }
+      });
+
+      /* Lightbox Modal */
+      const lightboxModal = document.getElementById("lightbox-modal");
+      const closeLightboxBtn = document.getElementById("close-lightbox-btn");
+      const lightboxMeta = document.getElementById("lightbox-meta");
+      const lightboxTitle = document.getElementById("lightbox-title");
+      const lightboxArtLabel = document.getElementById("lightbox-art-label");
+      const lightboxVideoBar = document.getElementById("lightbox-video-bar");
+      let lastFocusBeforeModal = null;
+
+      function syncLightbox() {
+        const item = MEMORIES[state.memIdx];
+        lightboxMeta.textContent = item.date + " · " + item.type;
+        lightboxTitle.textContent = item.title;
+        lightboxArtLabel.textContent = "[ Expanded " + (item.type === "VIDEO" ? "Video Player" : "Photo Frame") + " ]";
+        lightboxVideoBar.classList.toggle("is-video", item.type === "VIDEO");
+      }
+
+      function openLightbox(triggerEl) {
+        lastFocusBeforeModal = triggerEl || document.activeElement;
+        syncLightbox();
+        lightboxModal.hidden = false;
+        lightboxModal.classList.add("is-open");
+        void lightboxModal.offsetWidth;
+        lightboxModal.classList.add("is-visible");
+        closeLightboxBtn.focus();
+      }
+
+      function closeLightbox() {
+        lightboxModal.classList.remove("is-visible");
+        window.setTimeout(() => {
+          lightboxModal.classList.remove("is-open");
+          lightboxModal.hidden = true;
+          if (lastFocusBeforeModal && typeof lastFocusBeforeModal.focus === "function") {
+            lastFocusBeforeModal.focus();
+          }
+        }, prefersReducedMotion() ? 10 : 200);
+      }
+
+      closeLightboxBtn.addEventListener("click", closeLightbox);
+      lightboxModal.addEventListener("click", (e) => {
+        if (e.target === lightboxModal) closeLightbox();
+      });
+      document.getElementById("lb-prev-btn").addEventListener("click", () => {
+        const nextIdx = (state.memIdx - 1 + MEMORIES.length) % MEMORIES.length;
+        scrollToSlide(nextIdx, false);
+        syncLightbox();
+      });
+      document.getElementById("lb-next-btn").addEventListener("click", () => {
+        const nextIdx = (state.memIdx + 1) % MEMORIES.length;
+        scrollToSlide(nextIdx, false);
+        syncLightbox();
+      });
+
+      /* -------------------------------------------------------------------
+         PAGE 04 · LDR PHOTOBOOTH (3-STEP FADE SEQUENCE)
+         ------------------------------------------------------------------- */
+      const boothSteps = {
+        a: document.getElementById("booth-step-a"),
+        b: document.getElementById("booth-step-b"),
+        c: document.getElementById("booth-step-c")
+      };
+      const boothModeSub = document.getElementById("booth-mode-sub");
+      const boothModeBtns = Array.from(document.querySelectorAll("[data-booth-mode]"));
+      const viewfinderStage = document.getElementById("viewfinder-stage");
+      const frameBtns = Array.from(document.querySelectorAll("[data-frame]"));
+      const mirrorToggleBtn = document.getElementById("mirror-toggle-btn");
+      const mirrorStateSub = document.getElementById("mirror-state-sub");
+      const countdownVeil = document.getElementById("countdown-veil");
+      const countdownNum = document.getElementById("countdown-num");
+      const countdownStatus = document.getElementById("countdown-status");
+      const downloadStripBtn = document.getElementById("download-strip-btn");
+
+      function goToBoothStep(nextKey) {
+        if (nextKey === state.boothStep) return;
+        const outEl = boothSteps[state.boothStep];
+        const inEl = boothSteps[nextKey];
+        state.boothStep = nextKey;
+
+        if (prefersReducedMotion()) {
+          outEl.classList.remove("is-active", "is-visible", "is-leaving");
+          inEl.classList.add("is-active", "is-visible");
+          return;
+        }
+
+        outEl.classList.remove("is-visible");
+        outEl.classList.add("is-leaving");
+        window.setTimeout(() => {
+          outEl.classList.remove("is-active", "is-leaving");
+          inEl.classList.add("is-active");
+          void inEl.offsetWidth;
+          inEl.classList.add("is-visible");
+        }, 200);
+      }
+
+      boothModeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.boothMode = btn.getAttribute("data-booth-mode");
+          boothModeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          boothModeSub.textContent = state.boothMode === "realtime"
+            ? "Real-Time Synced Room"
+            : "Async Turn-Based Ghost Guide";
+        });
+      });
+
+      document.getElementById("create-room-btn").addEventListener("click", () => {
+        goToBoothStep("b");
+        announce("Room created. Framing viewfinder ready.");
+      });
+
+      document.getElementById("join-room-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        goToBoothStep("b");
+        announce("Joined partner room. Framing viewfinder ready.");
+      });
+
+      frameBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.frameMode = btn.getAttribute("data-frame");
+          frameBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          viewfinderStage.classList.toggle("is-overlay", state.frameMode === "overlay");
+        });
+      });
+
+      mirrorToggleBtn.addEventListener("click", () => {
+        state.mirrored = !state.mirrored;
+        mirrorToggleBtn.setAttribute("aria-pressed", String(state.mirrored));
+        mirrorToggleBtn.textContent = "Mirror: " + (state.mirrored ? "On" : "Off");
+        mirrorStateSub.textContent = state.mirrored ? "Mirrored self-view" : "Unmirrored camera view";
+      });
+
+      document.getElementById("capture-btn").addEventListener("click", () => {
+        if (state.isCounting) return;
+        state.isCounting = true;
+        const seq = ["3", "2", "1", "Captured!"];
+        let step = 0;
+        countdownStatus.textContent = state.boothMode === "realtime" ? "Synced 4-cut capture" : "Recording your pose";
+        countdownNum.textContent = seq[0];
+        countdownVeil.classList.add("is-active");
+        announce("Capture countdown started: 3");
+
+        const interval = window.setInterval(() => {
+          step += 1;
+          if (step < seq.length) {
+            countdownNum.textContent = seq[step];
+            announce(seq[step]);
+          } else {
+            window.clearInterval(interval);
+            countdownVeil.classList.remove("is-active");
+            state.isCounting = false;
+            downloadStripBtn.textContent = "Download PNG";
+            goToBoothStep("c");
+            announce("Keepsake 4-cut photo strip ready.");
+          }
+        }, prefersReducedMotion() ? 220 : 520);
+      });
+
+      document.getElementById("booth-back-a-btn").addEventListener("click", () => goToBoothStep("a"));
+      document.getElementById("retake-strip-btn").addEventListener("click", () => goToBoothStep("b"));
+      document.getElementById("booth-reset-btn").addEventListener("click", () => goToBoothStep("a"));
+      downloadStripBtn.addEventListener("click", () => {
+        downloadStripBtn.textContent = "Saved PNG (Preview)";
+        announce("Photo strip PNG preview ready.");
+      });
+
+      /* -------------------------------------------------------------------
+         UX NOTES DRAWER (HIDDEN BY DEFAULT)
+         ------------------------------------------------------------------- */
+      const openNotesBtn = document.getElementById("open-notes-btn");
+      const closeNotesBtn = document.getElementById("close-notes-btn");
+      const notesBackdrop = document.getElementById("notes-drawer-backdrop");
+      let lastFocusBeforeDrawer = null;
+
+      function openNotesDrawer() {
+        lastFocusBeforeDrawer = document.activeElement;
+        openNotesBtn.setAttribute("aria-expanded", "true");
+        notesBackdrop.hidden = false;
+        notesBackdrop.classList.add("is-open");
+        void notesBackdrop.offsetWidth;
+        notesBackdrop.classList.add("is-visible");
+        closeNotesBtn.focus();
+      }
+
+      function closeNotesDrawer() {
+        openNotesBtn.setAttribute("aria-expanded", "false");
+        notesBackdrop.classList.remove("is-visible");
+        window.setTimeout(() => {
+          notesBackdrop.classList.remove("is-open");
+          notesBackdrop.hidden = true;
+          if (lastFocusBeforeDrawer) lastFocusBeforeDrawer.focus();
+        }, prefersReducedMotion() ? 10 : 200);
+      }
+
+      openNotesBtn.addEventListener("click", () => {
+        const isOpen = openNotesBtn.getAttribute("aria-expanded") === "true";
+        if (isOpen) closeNotesDrawer();
+        else openNotesDrawer();
+      });
+      closeNotesBtn.addEventListener("click", closeNotesDrawer);
+      notesBackdrop.addEventListener("click", (e) => {
+        if (e.target === notesBackdrop) closeNotesDrawer();
+      });
+
+      /* -------------------------------------------------------------------
+         GLOBAL KEYBOARD NAVIGATION (LEFT / RIGHT / ESC)
+         ------------------------------------------------------------------- */
+      document.addEventListener("keydown", (e) => {
+        const lightboxOpen = !lightboxModal.hidden;
+        const drawerOpen = !notesBackdrop.hidden;
+
+        if (e.key === "Escape") {
+          if (lightboxOpen) closeLightbox();
+          else if (drawerOpen) closeNotesDrawer();
+          return;
+        }
+
+        if (lightboxOpen || drawerOpen) return;
+        const tag = document.activeElement ? document.activeElement.tagName : "";
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          goToPage(state.page + 1);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          goToPage(state.page - 1);
+        } else if (state.page === 2 && e.key === "ArrowDown") {
+          e.preventDefault();
+          scrollToSlide(state.memIdx + 1, true);
+        } else if (state.page === 2 && e.key === "ArrowUp") {
+          e.preventDefault();
+          scrollToSlide(state.memIdx - 1, true);
+        }
+      });
+
+      /* Initialize */
+      renderCarousel();
+      syncAudioUI();
+      updateNavUI();
+    })();
+  </script>
+</body>
+</html>
