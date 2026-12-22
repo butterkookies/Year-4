@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -135,6 +135,30 @@ function computeCaptureSize(lensAspect: number, maxWidth = 640): { w: number; h:
   return { w, h };
 }
 
+const PRINT_DURATION_MS = 3000;
+
+function computePrinterTranslateY(elapsedMs: number, durationMs: number): number {
+  const leadMs = 180;
+  const releaseMs = 140;
+  if (elapsedMs <= leadMs) return -104;
+  if (elapsedMs >= durationMs) return 0;
+
+  const feedEnd = durationMs - releaseMs;
+  if (elapsedMs < feedEnd) {
+    const feedMs = Math.max(1, feedEnd - leadMs);
+    const raw = Math.min(1, Math.max(0, (elapsedMs - leadMs) / feedMs));
+    // Tactile 8-step stepper-motor cadence feeding matte stock through rubber rollers
+    const stepped = Math.min(
+      1,
+      Math.max(0, raw - Math.sin(raw * Math.PI * 16) * 0.014 * (1 - raw * 0.35))
+    );
+    return -104 + stepped * 102.5;
+  }
+
+  const releaseProgress = Math.min(1, (elapsedMs - feedEnd) / releaseMs);
+  return -1.5 * (1 - releaseProgress);
+}
+
 const INITIAL_SIGNALING: BoothSignalingSnapshot = {
   status: 'idle',
   roomCode: '',
@@ -203,6 +227,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const pendingBlobRef = useRef<Blob | null>(null);
   const stripPresentationRef = useRef<HTMLDivElement | null>(null);
   const printTimerRef = useRef<number | null>(null);
+  const printRafRef = useRef<number | null>(null);
   const controllerRef = useRef<BoothSignalingController | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const captureTimersRef = useRef<number[]>([]);
@@ -264,6 +289,10 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   }, []);
 
   const clearPrintTimer = useCallback(() => {
+    if (printRafRef.current !== null) {
+      window.cancelAnimationFrame(printRafRef.current);
+      printRafRef.current = null;
+    }
     if (printTimerRef.current !== null) {
       window.clearTimeout(printTimerRef.current);
       printTimerRef.current = null;
@@ -518,6 +547,52 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       }
     };
   }, [localStream, sessionKind, signaling.partnerConnected, step]);
+
+  // Drive stepped printer feed via RAF (zero flash before paint, immune to reduced-motion CSS)
+  useLayoutEffect(() => {
+    const el = stripPresentationRef.current;
+    if (step !== 'strip' || !isPrinting) {
+      if (el) {
+        el.style.transform = '';
+      }
+      return;
+    }
+    if (!el) return;
+
+    el.style.transform = 'translate3d(0, -104%, 0)';
+    const startTime = performance.now();
+
+    const stepFrame = (now: number) => {
+      const targetEl = stripPresentationRef.current;
+      if (!targetEl) {
+        printRafRef.current = null;
+        return;
+      }
+      const elapsed = now - startTime;
+      if (elapsed >= PRINT_DURATION_MS) {
+        targetEl.style.transform = '';
+        printRafRef.current = null;
+        if (printTimerRef.current !== null) {
+          window.clearTimeout(printTimerRef.current);
+          printTimerRef.current = null;
+        }
+        setIsPrinting(false);
+        return;
+      }
+      const yPct = computePrinterTranslateY(elapsed, PRINT_DURATION_MS);
+      targetEl.style.transform = `translate3d(0, ${yPct.toFixed(2)}%, 0)`;
+      printRafRef.current = window.requestAnimationFrame(stepFrame);
+    };
+
+    printRafRef.current = window.requestAnimationFrame(stepFrame);
+
+    return () => {
+      if (printRafRef.current !== null) {
+        window.cancelAnimationFrame(printRafRef.current);
+        printRafRef.current = null;
+      }
+    };
+  }, [isPrinting, printRunId, step]);
 
   // Warn before accidental browser close/refresh during an active room or capture
   useEffect(() => {
@@ -798,11 +873,19 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         setPrintRunId((n) => n + 1);
         setIsPrinting(true);
         setStep('strip');
-        audioEngine.playPhotoPrinterSfx(2.75);
+        audioEngine.playPhotoPrinterSfx(PRINT_DURATION_MS / 1000);
+        // Safety fallback in case a background tab throttles requestAnimationFrame
         printTimerRef.current = window.setTimeout(() => {
           printTimerRef.current = null;
+          if (printRafRef.current !== null) {
+            window.cancelAnimationFrame(printRafRef.current);
+            printRafRef.current = null;
+          }
+          if (stripPresentationRef.current) {
+            stripPresentationRef.current.style.transform = '';
+          }
           setIsPrinting(false);
-        }, 2800);
+        }, PRINT_DURATION_MS + 150);
         onAnnounce?.(`Printing your ${cutCount}-cut ${meta.label.toLowerCase()}.`);
       } finally {
         isCapturingRef.current = false;
@@ -1690,6 +1773,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                   >
                     <img
                       src={composedStrip.dataUrl}
+                      width={composedStrip.width}
+                      height={composedStrip.height}
                       alt={`${FRAME_STYLES[composedStrip.frameStyle].label} keepsake print`}
                       className="booth-strip-image"
                     />
