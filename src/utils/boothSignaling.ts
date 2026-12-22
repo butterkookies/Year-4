@@ -1,7 +1,7 @@
 import type Peer from 'peerjs';
 import type { DataConnection, MediaConnection } from 'peerjs';
 import type { BoothMode } from '../types/journal';
-import type { FrameStyleId, FramingLayout } from './stripCompositor';
+import type { FrameStyleId, PaperToneId } from './stripCompositor';
 
 type PeerConstructor = typeof import('peerjs').default;
 
@@ -23,6 +23,8 @@ export type SignalingStatus =
   | 'connected'
   | 'error';
 
+export type CountdownSeconds = 3 | 5 | 10;
+
 export type BoothSignalMessage =
   | {
       type: 'hello';
@@ -34,34 +36,48 @@ export type BoothSignalMessage =
       type: 'request-media-call';
     }
   | {
+      type: 'state-sync';
+      frameStyle: FrameStyleId;
+      countdownSeconds: CountdownSeconds;
+      paperTone: PaperToneId;
+      mode?: BoothMode;
+    }
+  | {
       type: 'shutter-start';
-      sessionSeq: number;
-      countdownSeconds: number;
-      layout: FramingLayout;
-      cutCount: number;
-      frameStyle?: FrameStyleId;
+      sessionId: string;
+      frameStyle: FrameStyleId;
+      countdownSeconds: CountdownSeconds;
+      cutCount: 4 | 6 | 8;
+      paperTone: PaperToneId;
+      leadInMs: number;
+    }
+  | {
+      type: 'cut-chunk';
+      sessionId: string;
+      cutIndex: number;
+      chunkIndex: number;
+      totalChunks: number;
+      data: string;
     }
   | {
       type: 'cut-frame';
-      sessionSeq: number;
+      sessionId: string;
       cutIndex: number;
       dataUrl: string;
-      layout: FramingLayout;
       timestamp: number;
-    }
-  | {
-      type: 'layout-sync';
-      layout: FramingLayout;
-      frameStyle?: FrameStyleId;
-      countdownSeconds?: 3 | 5 | 10;
     }
   | {
       type: 'preview-frame';
       dataUrl: string;
     }
   | {
+      type: 'return-viewfinder';
+    }
+  | {
       type: 'async-deck';
       frames: string[];
+      frameStyle?: FrameStyleId;
+      paperTone?: PaperToneId;
     };
 
 export interface BoothSignalingSnapshot {
@@ -76,6 +92,7 @@ export interface BoothSignalingSnapshot {
 }
 
 const ASYNC_STORAGE_PREFIX = 'year4:booth-async:';
+const CUT_CHUNK_SIZE = 16384;
 
 export function normalizeRoomCode(raw?: string | null): string {
   if (!raw) return '';
@@ -146,6 +163,12 @@ export interface BoothSignalingCallbacks {
   onMessage: (message: BoothSignalMessage) => void;
 }
 
+interface IncomingChunkBuffer {
+  total: number;
+  parts: string[];
+  received: number;
+}
+
 export class BoothSignalingController {
   private peer: Peer | null = null;
   private dataConn: DataConnection | null = null;
@@ -154,6 +177,7 @@ export class BoothSignalingController {
   private localStream: MediaStream | null = null;
   private connectTimeoutId: number | null = null;
   private retryTimeoutId: number | null = null;
+  private incomingChunks: Map<string, IncomingChunkBuffer> = new Map();
   private destroyed = false;
 
   private callbacks: BoothSignalingCallbacks;
@@ -201,7 +225,7 @@ export class BoothSignalingController {
       mode: 'solo',
       partnerConnected: true,
       partnerHasStream: false,
-      statusMessage: 'Solo Studio Preview ready — capture anytime',
+      statusMessage: 'Solo Studio ready — capture anytime',
       errorMessage: null,
     });
   }
@@ -234,7 +258,7 @@ export class BoothSignalingController {
       PeerClass = await loadPeerConstructor();
     } catch {
       if (!this.destroyed) {
-        const friendly = 'PeerJS signaling unreachable right now. Solo Studio remains available.';
+        const friendly = 'Signaling unreachable right now. Solo Studio remains available.';
         this.emit({
           status: 'error',
           errorMessage: friendly,
@@ -274,8 +298,8 @@ export class BoothSignalingController {
             status: 'waiting',
             statusMessage:
               mode === 'async'
-                ? `Room ${code} ready — snap Part A or share link with Aliah`
-                : `Room ${code} ready — waiting for Aliah to join`,
+                ? `Room ${code} ready — snap Part A or share invite link`
+                : `Room ${code} ready — waiting for partner to join`,
           });
           settle();
         }
@@ -288,8 +312,8 @@ export class BoothSignalingController {
           status: 'waiting',
           statusMessage:
             mode === 'async'
-              ? `Room ${code} open — snap Part A or share link with Aliah`
-              : `Room ${code} open — share link or code with Aliah`,
+              ? `Room ${code} open — snap Part A or share invite link`
+              : `Room ${code} open — share code or invite link`,
           errorMessage: null,
         });
         settle();
@@ -324,11 +348,11 @@ export class BoothSignalingController {
         if (this.destroyed) return;
         this.clearTimeoutTimer();
         const type = (err as { type?: string }).type;
-        let friendly = 'Signaling offline — you can still use Solo Studio or Async mode.';
+        let friendly = 'Signaling offline — Solo Studio and Turn-Based remain available.';
         if (type === 'unavailable-id') {
           friendly = `Room ${code} is already active. Join ${code} or create a fresh code.`;
         } else if (type === 'network' || type === 'server-error') {
-          friendly = 'PeerJS signaling unreachable right now. Solo Studio remains available.';
+          friendly = 'Signaling unreachable right now. Solo Studio remains available.';
         }
         this.emit({
           status: 'error',
@@ -384,13 +408,13 @@ export class BoothSignalingController {
           this.emit({
             status: 'connected',
             partnerConnected: true,
-            statusMessage: `Loaded Aliah's ${asyncDeck.length} async frames for room ${code}`,
+            statusMessage: `Loaded ${asyncDeck.length} Turn-Based frames for room ${code}`,
             errorMessage: null,
           });
           this.callbacks.onMessage({ type: 'async-deck', frames: asyncDeck });
           return true;
         }
-        const friendly = 'PeerJS signaling unreachable right now. Try Solo Studio Preview.';
+        const friendly = 'Signaling unreachable right now. Solo Studio remains available.';
         this.emit({
           status: 'error',
           errorMessage: friendly,
@@ -433,7 +457,7 @@ export class BoothSignalingController {
             this.emit({
               status: 'connected',
               partnerConnected: true,
-              statusMessage: `Loaded Aliah's ${asyncDeck.length} async frames for room ${code}`,
+              statusMessage: `Loaded ${asyncDeck.length} Turn-Based frames for room ${code}`,
               errorMessage: null,
             });
             this.callbacks.onMessage({ type: 'async-deck', frames: asyncDeck });
@@ -443,7 +467,7 @@ export class BoothSignalingController {
 
           this.emit({
             status: 'error',
-            errorMessage: `Room ${code} wasn't found online yet. Ask Aliah to open Create Room first.`,
+            errorMessage: `Room ${code} was not found online yet. Ask Host to press Create Room first.`,
             statusMessage: `Waiting on room ${code} timed out`,
           });
           finish(false);
@@ -501,7 +525,7 @@ export class BoothSignalingController {
           this.emit({
             status: 'connected',
             partnerConnected: true,
-            statusMessage: `Loaded Aliah's ${asyncDeck.length} async frames for room ${code}`,
+            statusMessage: `Loaded ${asyncDeck.length} Turn-Based frames for room ${code}`,
             errorMessage: null,
           });
           this.callbacks.onMessage({ type: 'async-deck', frames: asyncDeck });
@@ -511,9 +535,9 @@ export class BoothSignalingController {
 
         let friendly = `Could not reach room ${code}.`;
         if (type === 'peer-unavailable') {
-          friendly = `Room ${code} is not open yet. Ask Aliah to press Create Room first.`;
+          friendly = `Room ${code} is not open yet. Ask Host to press Create Room first.`;
         } else if (type === 'network' || type === 'server-error') {
-          friendly = 'PeerJS signaling unreachable right now. Try Solo Studio Preview.';
+          friendly = 'Signaling unreachable right now. Solo Studio remains available.';
         }
         this.emit({
           status: 'error',
@@ -550,8 +574,8 @@ export class BoothSignalingController {
         partnerConnected: true,
         statusMessage:
           mode === 'async'
-            ? `Connected to Aliah · Async Turn-Based (${this.snapshot.roomCode})`
-            : `Connected to Aliah · Synced Room (${this.snapshot.roomCode})`,
+            ? `Partner connected · Turn-Based (${this.snapshot.roomCode})`
+            : `Partner connected · Synced (${this.snapshot.roomCode})`,
         errorMessage: null,
       });
 
@@ -573,8 +597,48 @@ export class BoothSignalingController {
 
     conn.on('data', (raw) => {
       if (this.destroyed || this.dataConn !== conn || !isBoothSignalMessage(raw)) return;
+
+      // Reassemble chunked high-res cut frames across WebRTC DataChannel
+      if (raw.type === 'cut-chunk') {
+        const key = `${raw.sessionId}:${raw.cutIndex}`;
+        let buf = this.incomingChunks.get(key);
+        if (!buf || buf.total !== raw.totalChunks) {
+          buf = {
+            total: raw.totalChunks,
+            parts: new Array<string>(raw.totalChunks).fill(''),
+            received: 0,
+          };
+          this.incomingChunks.set(key, buf);
+        }
+        if (raw.chunkIndex >= 0 && raw.chunkIndex < buf.total && buf.parts[raw.chunkIndex] === '') {
+          buf.parts[raw.chunkIndex] = raw.data;
+          buf.received += 1;
+        }
+        if (buf.received === buf.total) {
+          const dataUrl = buf.parts.join('');
+          this.incomingChunks.delete(key);
+          this.callbacks.onMessage({
+            type: 'cut-frame',
+            sessionId: raw.sessionId,
+            cutIndex: raw.cutIndex,
+            dataUrl,
+            timestamp: Date.now(),
+          });
+        }
+        return;
+      }
+
       if (raw.type === 'hello') {
-        this.emit({ partnerHasStream: raw.hasLocalStream });
+        const nextMode: BoothSessionKind =
+          role === 'guest' ? raw.mode : this.snapshot.mode;
+        this.emit({
+          partnerHasStream: raw.hasLocalStream,
+          mode: nextMode,
+          statusMessage:
+            nextMode === 'async'
+              ? `Partner connected · Turn-Based (${this.snapshot.roomCode})`
+              : `Partner connected · Synced (${this.snapshot.roomCode})`,
+        });
         if (
           role === 'guest' &&
           !raw.hasLocalStream &&
@@ -597,6 +661,7 @@ export class BoothSignalingController {
     conn.on('close', () => {
       if (this.destroyed || this.dataConn !== conn) return;
       this.dataConn = null;
+      this.incomingChunks.clear();
       if (this.mediaConn) {
         const activeCall = this.mediaConn;
         this.mediaConn = null;
@@ -618,7 +683,7 @@ export class BoothSignalingController {
     conn.on('error', () => {
       if (this.destroyed || this.dataConn !== conn) return;
       this.emit({
-        errorMessage: 'Data connection interrupted — you can retry or switch to Solo Studio.',
+        errorMessage: 'Data connection interrupted — retry or switch to Solo Studio.',
       });
     });
   }
@@ -693,6 +758,34 @@ export class BoothSignalingController {
     }
   }
 
+  /**
+   * Sends a captured JPEG frame safely across Safari/Chrome WebRTC DataChannels
+   * by splitting it into 16 KB chunks and reassembling on the receiving peer.
+   */
+  public sendCutFrame(sessionId: string, cutIndex: number, dataUrl: string): boolean {
+    if (!this.dataConn || !this.dataConn.open) {
+      return false;
+    }
+    const totalChunks = Math.max(1, Math.ceil(dataUrl.length / CUT_CHUNK_SIZE));
+    try {
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        const start = chunkIndex * CUT_CHUNK_SIZE;
+        const data = dataUrl.slice(start, start + CUT_CHUNK_SIZE);
+        this.dataConn.send({
+          type: 'cut-chunk',
+          sessionId,
+          cutIndex,
+          chunkIndex,
+          totalChunks,
+          data,
+        } satisfies BoothSignalMessage);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public send(message: BoothSignalMessage): boolean {
     if (!this.dataConn || !this.dataConn.open) {
       return false;
@@ -708,6 +801,7 @@ export class BoothSignalingController {
   private teardownConnections(): void {
     this.clearTimeoutTimer();
     this.remotePeerId = null;
+    this.incomingChunks.clear();
 
     if (this.mediaConn) {
       try {
