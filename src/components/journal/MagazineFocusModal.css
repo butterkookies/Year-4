@@ -1,0 +1,270 @@
+/* ==========================================================================
+   FULL-DETAIL A4 LANDSCAPE PAGE FOCUS READER MODAL
+   Pure white gallery sheet with zoom/pan, prev/next, touch swipe, and exit
+   ========================================================================== */
+
+.mag-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background-color: rgba(18, 18, 20, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  animation: magFocusFadeIn 150ms var(--ease-editorial);
+}
+
+@keyframes magFocusFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mag-focus__top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  z-index: 3;
+}
+
+.mag-focus__counter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.mag-focus__top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mag-focus__btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background-color 120ms var(--ease-editorial),
+    border-color 120ms var(--ease-editorial),
+    opacity 120ms var(--ease-editorial);
+}
+
+.mag-focus__btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.mag-focus__btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.mag-focus__btn[aria-pressed='true'] {
+  background-color: #ffffff;
+  color: #161618;
+  border-color: #ffffff;
+}
+
+.mag-focus__btn--exit {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #161618;
+  border-color: #ffffff;
+}
+
+.mag-focus__btn--exit:hover:not(:disabled) {
+  background-color: #ffffff;
+}
+
+.mag-focus__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 12px 60px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mag-focus__stage.is-zoomed {
+  cursor: grab;
+}
+
+.mag-focus__stage.is-zoomed.is-dragging {
+  cursor: grabbing;
+}
+
+.mag-focus__card {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1600 / 1132;
+  background-color: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 28px 64px -18px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  transition: transform 180ms var(--ease-editorial);
+  will-change: transform;
+}
+
+.mag-focus__stage.is-dragging .mag-focus__card {
+  transition: none;
+}
+
+.mag-focus__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background-color: #ffffff;
+  pointer-events: none;
+}
+
+.mag-focus__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: rgba(24, 24, 26, 0.72);
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 120ms var(--ease-editorial),
+    border-color 120ms var(--ease-editorial),
+    opacity 120ms var(--ease-editorial);
+}
+
+.mag-focus__nav:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.mag-focus__nav:disabled {
+  opacity: 0.24;
+  cursor: not-allowed;
+}
+
+.mag-focus__nav--prev {
+  left: 4px;
+}
+
+.mag-focus__nav--next {
+  right: 4px;
+}
+
+.mag-focus__bottom {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  z-index: 3;
+}
+
+.mag-focus__hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .mag-focus__stage {
+    padding: 10px 0;
+  }
+
+  .mag-focus__nav {
+    display: none;
+  }
+
+  .mag-focus__hint {
+    display: none;
+  }
+
+  .mag-focus__bottom {
+    justify-content: center;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mag-focus {
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .mag-focus__btn {
+    padding: 0 11px;
+    font-size: 10.5px;
+  }
+
+  .mag-focus__counter {
+    font-size: 10px;
+    padding: 5px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mag-focus,
+  .mag-focus__card {
+    animation: none;
+    transition: none;
+  }
+}
