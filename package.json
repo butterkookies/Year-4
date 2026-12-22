@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@imgly/background-removal": "^1.7.0",
-    "@supabase/supabase-js": "^2.120.1",
     "framer-motion": "^12.4.7",
     "lucide-react": "^0.475.0",
     "peerjs": "^1.5.4",

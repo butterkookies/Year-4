@@ -35,7 +35,6 @@ export interface DesignTrayProps {
   selectedAttachment: JournalAttachment | null;
   nextZIndex: number;
   saveStatus: 'idle' | 'saving' | 'saved' | 'error';
-  storageMode: 'supabase' | 'indexeddb';
   onOpenCameraModal: () => void;
   onOpenStickerModal: () => void;
   onPlaceAttachment: (attachment: JournalAttachment) => void;
@@ -108,7 +107,6 @@ export function DesignTray({
   selectedAttachment,
   nextZIndex,
   saveStatus,
-  storageMode,
   onOpenCameraModal,
   onOpenStickerModal,
   onPlaceAttachment,
@@ -406,9 +404,7 @@ export function DesignTray({
       ? 'Saving…'
       : saveStatus === 'error'
         ? 'Save error'
-        : storageMode === 'supabase'
-          ? 'Saved · Cloud'
-          : 'Saved · Local';
+        : 'Saved · Local';
 
   return (
     <div className="journal-design-tray" role="region" aria-label="Journal Design Studio">

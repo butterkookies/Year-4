@@ -8,7 +8,6 @@ import { LeatherJournal3D } from '../components/three/LeatherJournal3D';
 import { JOURNAL_SHEET_COUNT } from '../data/journalBook';
 import {
   deleteCustomSticker,
-  getStorageMode,
   isEditUnlocked,
   loadJournalState,
   lockEditMode,
@@ -58,7 +57,6 @@ export function MemoriesPage({ onAnnounce }: MemoriesPageProps) {
     left: null,
     right: null,
   });
-  const storageMode = getStorageMode();
 
   // Hydrate persisted attachments, custom stickers, and sheetCount on mount
   useEffect(() => {
@@ -362,7 +360,7 @@ export function MemoriesPage({ onAnnounce }: MemoriesPageProps) {
           >
             <div className="journal-design-popover__head">
               <span className="journal-design-popover__storage">
-                {storageMode === 'supabase' ? 'Cloud · Supabase' : 'Local · IndexedDB'}
+                Local · IndexedDB
               </span>
               <button
                 type="button"
@@ -418,7 +416,6 @@ export function MemoriesPage({ onAnnounce }: MemoriesPageProps) {
             selectedAttachment={selectedAttachment}
             nextZIndex={nextZIndex}
             saveStatus={saveStatus}
-            storageMode={storageMode}
             onOpenCameraModal={() => setIsCameraModalOpen(true)}
             onOpenStickerModal={() => setIsStickerModalOpen(true)}
             onPlaceAttachment={handlePlaceAttachment}
