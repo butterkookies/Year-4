@@ -135,6 +135,29 @@ function computeCaptureSize(lensAspect: number, maxWidth = 640): { w: number; h:
   return { w, h };
 }
 
+function hasNonBlackVideoPixels(
+  videoEl: HTMLVideoElement,
+  sampleCanvas: HTMLCanvasElement
+): boolean {
+  if (videoEl.readyState < 2 || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) {
+    return false;
+  }
+  const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return true;
+  try {
+    ctx.drawImage(videoEl, 0, 0, sampleCanvas.width, sampleCanvas.height);
+    const { data } = ctx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 3 || data[i + 1] > 3 || data[i + 2] > 3) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 const INITIAL_SIGNALING: BoothSignalingSnapshot = {
   status: 'idle',
   roomCode: '',
@@ -171,6 +194,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const [signaling, setSignaling] = useState<BoothSignalingSnapshot>(INITIAL_SIGNALING);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [remoteVideoLive, setRemoteVideoLive] = useState<boolean>(false);
+  const [partnerNeedsRelay, setPartnerNeedsRelay] = useState<boolean>(false);
   const [remotePreviewUrl, setRemotePreviewUrl] = useState<string | null>(null);
   const [cameraHint, setCameraHint] = useState<string | null>(null);
   const [isRequestingCamera, setIsRequestingCamera] = useState<boolean>(false);
@@ -224,6 +249,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   asyncPartnerFramesRef.current = asyncPartnerFrames;
   const remotePreviewUrlRef = useRef(remotePreviewUrl);
   remotePreviewUrlRef.current = remotePreviewUrl;
+  const remoteVideoLiveRef = useRef(remoteVideoLive);
+  remoteVideoLiveRef.current = remoteVideoLive;
   const printCaptionRef = useRef(printCaption);
   printCaptionRef.current = printCaption;
 
@@ -286,8 +313,9 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
-          width: { ideal: 1280 },
-          height: { ideal: 960 },
+          width: { ideal: 960 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 },
         },
         audio: false,
       });
@@ -315,52 +343,222 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     }
   }, [localStream, step, frameStyle]);
 
+  // Reset relay negotiation state on partner connect/disconnect
+  useEffect(() => {
+    if (signaling.partnerConnected) {
+      setPartnerNeedsRelay(true);
+    } else {
+      setPartnerNeedsRelay(false);
+      setRemotePreviewUrl(null);
+      setRemoteVideoLive(false);
+    }
+  }, [signaling.partnerConnected]);
+
+  // Attach remote stream, handle iOS unmute/play, and verify genuine decoded non-black frames
   useEffect(() => {
     const videoEl = remoteVideoRef.current;
-    if (!videoEl) return;
-    if (remoteStream) {
+    if (!remoteStream || step !== 'viewfinder' || !signaling.partnerConnected || sessionKind !== 'realtime') {
+      if (videoEl && !remoteStream) {
+        videoEl.srcObject = null;
+      }
+      setRemoteVideoLive(false);
+      return;
+    }
+
+    if (videoEl) {
       videoEl.srcObject = remoteStream;
       void videoEl.play().catch(() => undefined);
-    } else {
-      videoEl.srcObject = null;
     }
-  }, [remoteStream, step, frameStyle]);
 
-  // Clear DataChannel preview fallback once WebRTC stream arrives or partner disconnects
+    let cancelled = false;
+    let lastDecodedFrames = -1;
+    let stalledTicks = 0;
+    const sampleCanvas = document.createElement('canvas');
+    sampleCanvas.width = 8;
+    sampleCanvas.height = 8;
+
+    const evaluateHealth = async () => {
+      if (cancelled) return;
+      const el = remoteVideoRef.current;
+      if (!el) {
+        setRemoteVideoLive(false);
+        return;
+      }
+
+      const tracks = remoteStream.getVideoTracks();
+      const hasLiveUnmutedTrack = tracks.some((t) => t.readyState === 'live' && !t.muted);
+      const hasDimensions = el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= 2;
+      if (!hasLiveUnmutedTrack || !hasDimensions) {
+        stalledTicks = 0;
+        setRemoteVideoLive(false);
+        return;
+      }
+
+      const stats = await controllerRef.current?.getInboundVideoStats();
+      if (cancelled) return;
+
+      if (
+        !stats ||
+        stats.iceState === 'failed' ||
+        stats.iceState === 'disconnected' ||
+        stats.iceState === 'closed' ||
+        stats.framesDecoded <= 0
+      ) {
+        stalledTicks = 0;
+        setRemoteVideoLive(false);
+        return;
+      }
+
+      if (remoteVideoLiveRef.current && stats.framesDecoded <= lastDecodedFrames) {
+        stalledTicks += 1;
+        if (stalledTicks >= 2) {
+          setRemoteVideoLive(false);
+          return;
+        }
+      } else {
+        stalledTicks = 0;
+      }
+      lastDecodedFrames = stats.framesDecoded;
+
+      const nonBlack = hasNonBlackVideoPixels(el, sampleCanvas);
+      setRemoteVideoLive(nonBlack);
+    };
+
+    const handleResumeAndCheck = () => {
+      const el = remoteVideoRef.current;
+      if (el) {
+        void el.play().catch(() => undefined);
+      }
+      void evaluateHealth();
+    };
+
+    const handleTrackEndedOrMuted = () => {
+      void evaluateHealth();
+    };
+
+    if (videoEl) {
+      videoEl.addEventListener('loadeddata', handleResumeAndCheck);
+      videoEl.addEventListener('playing', handleResumeAndCheck);
+      videoEl.addEventListener('resize', handleResumeAndCheck);
+    }
+
+    const boundTracks = new Set<MediaStreamTrack>();
+    const bindTrack = (track: MediaStreamTrack) => {
+      if (boundTracks.has(track)) return;
+      boundTracks.add(track);
+      track.addEventListener('unmute', handleResumeAndCheck);
+      track.addEventListener('mute', handleTrackEndedOrMuted);
+      track.addEventListener('ended', handleTrackEndedOrMuted);
+    };
+    remoteStream.getVideoTracks().forEach(bindTrack);
+
+    const handleAddTrack = (event: MediaStreamTrackEvent) => {
+      if (event.track.kind === 'video') {
+        bindTrack(event.track);
+        handleResumeAndCheck();
+      }
+    };
+    remoteStream.addEventListener('addtrack', handleAddTrack);
+
+    void evaluateHealth();
+    const intervalId = window.setInterval(() => {
+      void evaluateHealth();
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      remoteStream.removeEventListener('addtrack', handleAddTrack);
+      boundTracks.forEach((track) => {
+        track.removeEventListener('unmute', handleResumeAndCheck);
+        track.removeEventListener('mute', handleTrackEndedOrMuted);
+        track.removeEventListener('ended', handleTrackEndedOrMuted);
+      });
+      if (videoEl) {
+        videoEl.removeEventListener('loadeddata', handleResumeAndCheck);
+        videoEl.removeEventListener('playing', handleResumeAndCheck);
+        videoEl.removeEventListener('resize', handleResumeAndCheck);
+      }
+    };
+  }, [remoteStream, step, signaling.partnerConnected, sessionKind, frameStyle]);
+
+  // Receiver-driven relay negotiation: pause partner's JPEG relay only while WebRTC video is healthy
   useEffect(() => {
-    if (remoteStream || !signaling.partnerConnected) {
-      setRemotePreviewUrl(null);
+    if (sessionKind === 'realtime' && signaling.partnerConnected && step === 'viewfinder') {
+      controllerRef.current?.send({
+        type: 'media-health',
+        needsRelay: !remoteVideoLive,
+      });
     }
-  }, [remoteStream, signaling.partnerConnected]);
+  }, [remoteVideoLive, signaling.partnerConnected, sessionKind, step]);
 
-  // DataChannel live preview fallback (~5 fps JPEG) when partner WebRTC media stream is absent
+  // DataChannel live preview relay (~6.7 fps JPEG <= 15.2 KB) while partner requests relay
   useEffect(() => {
     const shouldRelay =
       step === 'viewfinder' &&
       sessionKind === 'realtime' &&
       signaling.partnerConnected &&
-      !remoteStream &&
+      partnerNeedsRelay &&
       Boolean(localStream);
     if (!shouldRelay) return;
 
+    const relayCanvas = document.createElement('canvas');
+    const relayCtx = relayCanvas.getContext('2d');
+    if (!relayCtx) return;
+
     const sendPreview = () => {
+      if (isCapturingRef.current) return;
+      if ((controllerRef.current?.getDataChannelBufferedAmount() ?? 0) > 48000) return;
+
       const videoEl = localVideoRef.current;
-      if (!videoEl) return;
-      const dataUrl = captureFrameFromVideo(videoEl, {
-        mirror: isMirroredRef.current,
-        targetWidth: 320,
-        targetHeight: 240,
-        quality: 0.52,
-      });
-      if (dataUrl) {
-        controllerRef.current?.send({ type: 'preview-frame', dataUrl });
+      if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) {
+        return;
       }
+
+      const aspect = Math.max(0.65, Math.min(1.4, FRAME_STYLES[frameStyleRef.current].lensAspect));
+      const targetW = 288;
+      const targetH = Math.round(targetW / aspect);
+      if (relayCanvas.width !== targetW || relayCanvas.height !== targetH) {
+        relayCanvas.width = targetW;
+        relayCanvas.height = targetH;
+      }
+
+      const srcW = videoEl.videoWidth;
+      const srcH = videoEl.videoHeight;
+      const srcAspect = srcW / srcH;
+      const dstAspect = targetW / targetH;
+      let sx = 0;
+      let sy = 0;
+      let sw = srcW;
+      let sh = srcH;
+      if (srcAspect > dstAspect) {
+        sw = srcH * dstAspect;
+        sx = (srcW - sw) / 2;
+      } else {
+        sh = srcW / dstAspect;
+        sy = (srcH - sh) / 2;
+      }
+
+      relayCtx.save();
+      relayCtx.clearRect(0, 0, targetW, targetH);
+      if (isMirroredRef.current) {
+        relayCtx.translate(targetW, 0);
+        relayCtx.scale(-1, 1);
+      }
+      relayCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
+      relayCtx.restore();
+
+      let dataUrl = relayCanvas.toDataURL('image/jpeg', 0.48);
+      if (dataUrl.length > 15200) {
+        dataUrl = relayCanvas.toDataURL('image/jpeg', 0.34);
+      }
+      controllerRef.current?.send({ type: 'preview-frame', dataUrl });
     };
 
     sendPreview();
-    const intervalId = window.setInterval(sendPreview, 200);
+    const intervalId = window.setInterval(sendPreview, 150);
     return () => window.clearInterval(intervalId);
-  }, [localStream, remoteStream, sessionKind, signaling.partnerConnected, step]);
+  }, [localStream, partnerNeedsRelay, sessionKind, signaling.partnerConnected, step]);
 
   // Warn before accidental browser close/refresh during an active room or capture
   useEffect(() => {
@@ -572,7 +770,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
 
           if (activeKind === 'realtime' && latestSignaling.partnerConnected) {
             partnerFrame = await waitForRemoteCut(sessionId, i, 4000);
-            if (!partnerFrame && remoteVideoRef.current) {
+            if (!partnerFrame && remoteVideoLiveRef.current && remoteVideoRef.current) {
               partnerFrame = captureFrameFromVideo(remoteVideoRef.current, {
                 mirror: false,
                 targetWidth: captureSize.w,
@@ -711,6 +909,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             setBoothMode(msg.mode);
             setSessionKind(msg.mode);
           }
+        } else if (msg.type === 'media-health') {
+          setPartnerNeedsRelay(msg.needsRelay);
         } else if (msg.type === 'preview-frame') {
           setRemotePreviewUrl(msg.dataUrl);
         } else if (msg.type === 'return-viewfinder') {
@@ -732,6 +932,11 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         } else if (msg.type === 'hello') {
           const currentRole = signalingRef.current.role;
           const currentRoom = signalingRef.current.roomCode;
+          setPartnerNeedsRelay(true);
+          controllerRef.current?.send({
+            type: 'media-health',
+            needsRelay: !remoteVideoLiveRef.current,
+          });
           if (currentRole === 'guest') {
             setBoothMode(msg.mode);
             setSessionKind(msg.mode);
@@ -974,6 +1179,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     setLastCapturedCuts(null);
     setLastComposeMeta(null);
     setAsyncSavedForPartner(false);
+    setPartnerNeedsRelay(false);
+    setRemoteVideoLive(false);
     setRemotePreviewUrl(null);
     remoteCutsRef.current.clear();
     pendingWaitersRef.current.clear();
@@ -1037,12 +1244,11 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     : isGuestRealtime
       ? 'Cam 02 · Studio'
       : 'Cam 01 · Studio';
-  const remoteLabel = remoteStream
-    ? isGuestRealtime
-      ? 'Cam 01 · Live'
-      : 'Cam 02 · Live'
-    : remotePreviewUrl
-      ? 'Partner · Relay'
+  const remoteLabel =
+    remoteVideoLive || Boolean(remotePreviewUrl)
+      ? isGuestRealtime
+        ? 'Cam 01 · Live'
+        : 'Cam 02 · Live'
       : activeGhostFrame
         ? 'Partner · Turn'
         : sessionKind === 'solo'
@@ -1061,6 +1267,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           autoPlay
           playsInline
           muted
+          disablePictureInPicture
+          controlsList="nodownload nofullscreen noremoteplayback"
         />
       ) : (
         <img
@@ -1078,48 +1286,52 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       className="booth-cam-frame"
       style={{ aspectRatio: `${clampedLensAspect.toFixed(3)}` }}
     >
-      {remoteStream ? (
+      {remoteStream && (
         <video
           ref={remoteVideoRef}
-          className="booth-video"
+          className={`booth-video${remoteVideoLive ? '' : ' booth-video--standby'}`}
           autoPlay
           playsInline
           muted
+          disablePictureInPicture
+          controlsList="nodownload nofullscreen noremoteplayback"
           onLoadedMetadata={(e) => {
             void e.currentTarget.play().catch(() => undefined);
           }}
         />
-      ) : remotePreviewUrl ? (
-        <img
-          src={remotePreviewUrl}
-          alt="Partner live relay"
-          className="booth-studio-img"
-        />
-      ) : activeGhostFrame ? (
-        <img
-          src={activeGhostFrame}
-          alt="Partner turn-based frame"
-          className="booth-studio-img"
-        />
-      ) : sessionKind === 'solo' ? (
-        <img
-          src={studioRightPreview}
-          alt="Secondary studio placeholder"
-          className="booth-studio-img"
-        />
-      ) : (
-        <div className="booth-waiting-frame">
-          <Camera size={22} strokeWidth={1.4} aria-hidden="true" />
-          <p className="booth-waiting-title">
-            {sessionKind === 'async' ? 'Turn-Based · Part A' : 'Awaiting Partner'}
-          </p>
-          <p className="booth-waiting-sub">
-            {sessionKind === 'async'
-              ? 'Shoot Part A first, or share the invite link for Part B.'
-              : 'Share the room code or link to connect the second lens.'}
-          </p>
-        </div>
       )}
+      {!remoteVideoLive &&
+        (remotePreviewUrl ? (
+          <img
+            src={remotePreviewUrl}
+            alt="Partner live relay"
+            className="booth-studio-img"
+          />
+        ) : activeGhostFrame ? (
+          <img
+            src={activeGhostFrame}
+            alt="Partner turn-based frame"
+            className="booth-studio-img"
+          />
+        ) : sessionKind === 'solo' ? (
+          <img
+            src={studioRightPreview}
+            alt="Secondary studio placeholder"
+            className="booth-studio-img"
+          />
+        ) : (
+          <div className="booth-waiting-frame">
+            <Camera size={22} strokeWidth={1.4} aria-hidden="true" />
+            <p className="booth-waiting-title">
+              {sessionKind === 'async' ? 'Turn-Based · Part A' : 'Awaiting Partner'}
+            </p>
+            <p className="booth-waiting-sub">
+              {sessionKind === 'async'
+                ? 'Shoot Part A first, or share the invite link for Part B.'
+                : 'Share the room code or link to connect the second lens.'}
+            </p>
+          </div>
+        ))}
       <span className="booth-frame-tag">{remoteLabel}</span>
     </div>
   );

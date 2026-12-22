@@ -405,6 +405,13 @@
   transform: scaleX(-1);
 }
 
+.booth-video--standby {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .booth-frame-tag {
   position: absolute;
   left: 8px;

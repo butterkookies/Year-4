@@ -67,6 +67,10 @@ export type BoothSignalMessage =
       timestamp: number;
     }
   | {
+      type: 'media-health';
+      needsRelay: boolean;
+    }
+  | {
       type: 'preview-frame';
       dataUrl: string;
     }
@@ -279,6 +283,8 @@ export class BoothSignalingController {
           iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' },
           ],
         },
       });
@@ -435,6 +441,8 @@ export class BoothSignalingController {
           iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' },
           ],
         },
       });
@@ -688,6 +696,39 @@ export class BoothSignalingController {
     });
   }
 
+  private bindMediaCallLifecycle(call: MediaConnection): void {
+    const clearCurrentCall = () => {
+      if (this.destroyed || this.mediaConn !== call) return;
+      this.mediaConn = null;
+      this.emit({ partnerHasStream: false });
+      this.callbacks.onRemoteStream(null);
+    };
+
+    call.on('stream', (remoteStream) => {
+      if (this.destroyed || this.mediaConn !== call) return;
+      this.emit({ partnerHasStream: true });
+      this.callbacks.onRemoteStream(remoteStream);
+    });
+
+    call.on('close', clearCurrentCall);
+    call.on('error', clearCurrentCall);
+
+    const pc = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
+    if (pc) {
+      const handleIceChange = () => {
+        if (this.destroyed || this.mediaConn !== call) {
+          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
+          return;
+        }
+        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
+          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
+          clearCurrentCall();
+        }
+      };
+      pc.addEventListener('iceconnectionstatechange', handleIceChange);
+    }
+  }
+
   private attachIncomingCall(call: MediaConnection): void {
     const prevCall = this.mediaConn;
     this.mediaConn = call;
@@ -699,19 +740,7 @@ export class BoothSignalingController {
       }
     }
     call.answer(this.localStream ?? undefined);
-
-    call.on('stream', (remoteStream) => {
-      if (this.destroyed || this.mediaConn !== call) return;
-      this.emit({ partnerHasStream: true });
-      this.callbacks.onRemoteStream(remoteStream);
-    });
-
-    call.on('close', () => {
-      if (this.destroyed || this.mediaConn !== call) return;
-      this.mediaConn = null;
-      this.emit({ partnerHasStream: false });
-      this.callbacks.onRemoteStream(null);
-    });
+    this.bindMediaCallLifecycle(call);
   }
 
   private initiateMediaCall(targetPeerId: string, stream: MediaStream): void {
@@ -728,19 +757,34 @@ export class BoothSignalingController {
           // Ignore
         }
       }
-      call.on('stream', (remoteStream) => {
-        if (this.destroyed || this.mediaConn !== call) return;
-        this.emit({ partnerHasStream: true });
-        this.callbacks.onRemoteStream(remoteStream);
-      });
-      call.on('close', () => {
-        if (this.destroyed || this.mediaConn !== call) return;
-        this.mediaConn = null;
-        this.emit({ partnerHasStream: false });
-        this.callbacks.onRemoteStream(null);
-      });
+      this.bindMediaCallLifecycle(call);
     } catch {
       // Ignore transient call negotiation error
+    }
+  }
+
+  public getDataChannelBufferedAmount(): number {
+    const dc = (this.dataConn as unknown as { dataChannel?: RTCDataChannel } | null)?.dataChannel;
+    return dc ? dc.bufferedAmount : 0;
+  }
+
+  public async getInboundVideoStats(): Promise<{ framesDecoded: number; iceState: string } | null> {
+    const pc = (this.mediaConn as unknown as { peerConnection?: RTCPeerConnection } | null)
+      ?.peerConnection;
+    if (!pc) return null;
+    try {
+      const stats = await pc.getStats();
+      let framesDecoded = 0;
+      stats.forEach((report) => {
+        if (report.type !== 'inbound-rtp') return;
+        const rtp = report as { kind?: string; mediaType?: string; framesDecoded?: number };
+        if (rtp.kind === 'video' || rtp.mediaType === 'video') {
+          framesDecoded += rtp.framesDecoded ?? 0;
+        }
+      });
+      return { framesDecoded, iceState: pc.iceConnectionState };
+    } catch {
+      return null;
     }
   }
 
