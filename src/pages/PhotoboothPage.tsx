@@ -208,6 +208,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
 
   // Always-fresh refs for WebRTC callbacks and async loops (never stale closures)
   const isCapturingRef = useRef(false);
+  const isComposingRef = useRef(false);
+  const cutBurstPauseUntilRef = useRef(0);
   const frameStyleRef = useRef(frameStyle);
   frameStyleRef.current = frameStyle;
   const paperToneRef = useRef(paperTone);
@@ -427,10 +429,11 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     const tick = async () => {
       if (cancelled) return;
       if (
-        isCapturingRef.current ||
+        isComposingRef.current ||
+        performance.now() < cutBurstPauseUntilRef.current ||
         (controllerRef.current?.getDataChannelBufferedAmount() ?? 0) > 32768
       ) {
-        scheduleNext(120);
+        scheduleNext(80);
         return;
       }
 
@@ -484,9 +487,9 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         }
       }
 
-      if (chosen && !cancelled && !isCapturingRef.current) {
+      if (chosen && !cancelled && !isComposingRef.current && performance.now() >= cutBurstPauseUntilRef.current) {
         const bytes = await chosen.arrayBuffer();
-        if (!cancelled && !isCapturingRef.current) {
+        if (!cancelled && !isComposingRef.current && performance.now() >= cutBurstPauseUntilRef.current) {
           controllerRef.current?.sendPreviewFrame(bytes);
         }
       }
@@ -674,6 +677,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           setLiveLocalThumbs((prev) => [...prev, capturedLocal]);
 
           if (activeKind === 'realtime' && signalingRef.current.partnerConnected) {
+            cutBurstPauseUntilRef.current = performance.now() + 260;
             controllerRef.current?.sendCutFrame(sessionId, cutIdx, capturedLocal);
           }
 
@@ -685,6 +689,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           }
         }
 
+        isComposingRef.current = true;
         setIsComposing(true);
 
         const cuts: CapturedCut[] = [];
@@ -782,6 +787,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         onAnnounce?.(`Your ${cutCount}-cut ${meta.label.toLowerCase()} is ready.`);
       } finally {
         isCapturingRef.current = false;
+        isComposingRef.current = false;
         setIsCapturing(false);
         setIsComposing(false);
         setCountdownNum(null);
