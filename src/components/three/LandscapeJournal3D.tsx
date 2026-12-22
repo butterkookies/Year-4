@@ -784,9 +784,8 @@ export function LandscapeJournal3D({
     const container = containerRef.current;
     if (!container) return;
 
-    const isCompactDevice =
-      window.innerWidth <= 768 ||
-      (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 900);
+    // Only use compact profile on actual narrow phone screens (avoid triggering on touchscreen laptops)
+    const isCompactDevice = window.innerWidth <= 640;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -809,12 +808,12 @@ export function LandscapeJournal3D({
 
     const initialW = Math.max(container.clientWidth, 240);
     const initialH = Math.max(container.clientHeight, 240);
-    const maxPixelRatio = isCompactDevice ? 1.35 : 1.5;
+    const maxPixelRatio = isCompactDevice ? 2.25 : 2;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
     renderer.setSize(initialW, initialH);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = false;
     renderer.setClearColor(0x000000, 0);
     renderer.domElement.className = 'leather-journal-canvas';
@@ -829,16 +828,16 @@ export function LandscapeJournal3D({
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.22;
+    scene.environmentIntensity = 0.2;
     // Free PMREM builder resources immediately once envRT is generated
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    // Neutral gallery daylight so pure white pages stay crisp white (no beige/yellow cast)
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf2f3f5, 1.18);
+    // Neutral gallery daylight calibrated with NeutralToneMapping for crisp whites & ink contrast
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf2f3f5, 1.12);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.48);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
     keyLight.position.set(-3.4, 2.4, 5.2);
     keyLight.target.position.set(0, 0, 0);
     keyLight.castShadow = false;
@@ -847,17 +846,14 @@ export function LandscapeJournal3D({
 
     const softboxLight = addStudioSoftbox(scene, {
       color: 0xffffff,
-      intensity: 1.35,
+      intensity: 1.22,
       width: 6.6,
       height: 3.6,
       position: [2.8, -1.0, 4.4],
       lookAt: [0, 0, 0],
     });
 
-    const maxAnisotropy = Math.min(
-      isCompactDevice ? 4 : 8,
-      renderer.capabilities.getMaxAnisotropy() || 4
-    );
+    const maxAnisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
     const leatherMaterials: LeatherBookMaterials = createLeatherBookMaterials(maxAnisotropy);
     const magazineComposer: MagazinePageComposer = createMagazinePageComposer(
       maxAnisotropy,
@@ -885,16 +881,14 @@ export function LandscapeJournal3D({
     let wakeLoopImpl = () => {};
     const wakeLoop = () => wakeLoopImpl();
 
-    // Front cover outer displays PDF Page 1 on pure white matte hardcover stock
+    // Front cover outer displays PDF Page 1 on crisp matte hardcover stock (no bumpMap noise on ink)
     const frontCoverOuterMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       map: magazineComposer.getCoverTexture(wakeLoop),
-      bumpMap: magazineComposer.bumpMap,
-      bumpScale: 0.0014,
-      roughness: 0.84,
+      roughness: 0.88,
       metalness: 0.0,
-      clearcoat: 0.04,
-      clearcoatRoughness: 0.72,
+      clearcoat: 0.03,
+      clearcoatRoughness: 0.75,
     });
 
     const frontCoverGeo = buildCoverBoardGeometry(true);
@@ -953,10 +947,8 @@ export function LandscapeJournal3D({
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: placeholderTex,
-        bumpMap: magazineComposer.bumpMap,
-        bumpScale: 0.0016,
         roughnessMap: magazineComposer.roughnessMap,
-        roughness: 0.93,
+        roughness: 0.92,
         metalness: 0.0,
         side,
       });
@@ -1208,22 +1200,22 @@ export function LandscapeJournal3D({
 
       if (aspect < 0.85) {
         // Portrait mobile
-        basePadW = THREE.MathUtils.lerp(1.12, 1.06, openWeight);
+        basePadW = THREE.MathUtils.lerp(1.08, 1.04, openWeight);
         basePadH = THREE.MathUtils.lerp(1.44, 1.46, openWeight);
         lookY = -0.14;
       } else if (viewportH <= 500) {
         // Landscape mobile / very short viewport
-        basePadW = THREE.MathUtils.lerp(1.18, 1.08, openWeight);
+        basePadW = THREE.MathUtils.lerp(1.14, 1.05, openWeight);
         basePadH = THREE.MathUtils.lerp(1.54, 1.52, openWeight);
         lookY = -0.14;
       } else if (viewportW <= 1100) {
         // Tablet
-        basePadW = THREE.MathUtils.lerp(1.2, 1.1, openWeight);
+        basePadW = THREE.MathUtils.lerp(1.16, 1.07, openWeight);
         basePadH = THREE.MathUtils.lerp(1.36, 1.34, openWeight);
         lookY = -0.07;
       } else {
         // Desktop
-        basePadW = THREE.MathUtils.lerp(1.24, 1.12, openWeight);
+        basePadW = THREE.MathUtils.lerp(1.18, 1.07, openWeight);
         basePadH = THREE.MathUtils.lerp(1.36, 1.3, openWeight);
         lookY = -0.06;
       }

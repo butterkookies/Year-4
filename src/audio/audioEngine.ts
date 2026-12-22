@@ -337,12 +337,12 @@ class PersistentAudioEngine {
   };
 
   public nextTape = (): void => {
-    if (this.state.isSwapping || this.state.isEjecting) return;
+    if (this.state.isSwapping || this.state.isEjecting || TAPES.length <= 1) return;
     this.beginTapeSwap(this.state.currentTapeIndex + 1, this.state.isPlaying);
   };
 
   public prevTape = (): void => {
-    if (this.state.isSwapping || this.state.isEjecting) return;
+    if (this.state.isSwapping || this.state.isEjecting || TAPES.length <= 1) return;
     this.beginTapeSwap(this.state.currentTapeIndex - 1, this.state.isPlaying);
   };
 

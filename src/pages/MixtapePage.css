@@ -98,7 +98,6 @@
   z-index: 60;
   margin: 0;
   padding: 6px;
-  list-style: none;
   background-color: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -110,13 +109,31 @@
   animation: mixtapeMenuIn var(--duration-fast) var(--ease-editorial);
 }
 
-.mixtape-playlist__menu:focus {
+.mixtape-playlist__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mixtape-playlist__list:focus {
   outline: none;
 }
 
-.mixtape-playlist__menu:focus-visible {
+.mixtape-playlist__list:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.mixtape-playlist__note {
+  margin: 6px 6px 2px;
+  padding: 8px 6px 4px;
+  border-top: 1px solid var(--border-hair);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 @keyframes mixtapeMenuIn {
@@ -447,6 +464,16 @@
 
 .mixtape-transport__icon-btn--primary.is-playing {
   background-color: rgba(201, 123, 93, 0.16);
+}
+
+.mixtape-coming-soon {
+  margin: 2px 0 0;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 /* ==========================================================================

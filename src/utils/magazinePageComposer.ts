@@ -316,6 +316,8 @@ function paintImageOntoWhitePaper(
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
@@ -330,14 +332,15 @@ function paintImageOntoWhitePaper(
 
 function createTexturePair(
   canvas: HTMLCanvasElement,
-  anisotropy: number
+  anisotropy: number,
+  minFilter: THREE.MinificationTextureFilter = THREE.LinearMipmapNearestFilter
 ): ComposedMagazineFace {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.ClampToEdgeWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
   map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.minFilter = minFilter;
   map.magFilter = THREE.LinearFilter;
   map.anisotropy = anisotropy;
   map.needsUpdate = true;
@@ -393,13 +396,13 @@ export function createMagazinePageComposer(
   maxAnisotropy: number,
   isCompactDevice = false
 ): MagazinePageComposer {
-  const anisotropy = Math.max(1, Math.min(isCompactDevice ? 4 : 8, maxAnisotropy || 4));
-  const turnW = isCompactDevice ? 1024 : 1440;
-  const turnH = isCompactDevice ? 724 : 1018;
-  const fanW = isCompactDevice ? 320 : 448;
-  const fanH = isCompactDevice ? 226 : 317;
-  const maxTurnFaces = isCompactDevice ? 10 : 14;
-  const turnCreaseW = isCompactDevice ? 28 : 38;
+  const anisotropy = Math.max(1, Math.min(16, maxAnisotropy || 8));
+  const turnW = isCompactDevice ? 1536 : 2048;
+  const turnH = isCompactDevice ? 1086 : 1448;
+  const fanW = isCompactDevice ? 384 : 512;
+  const fanH = isCompactDevice ? 272 : 362;
+  const maxTurnFaces = isCompactDevice ? 8 : 10;
+  const turnCreaseW = isCompactDevice ? 36 : 48;
   const fanCreaseW = isCompactDevice ? 10 : 12;
 
   const { bumpMap, roughnessMap } = createSharedPaperPbrMaps(anisotropy);
@@ -422,7 +425,7 @@ export function createMagazinePageComposer(
   coverTexture.wrapS = THREE.ClampToEdgeWrapping;
   coverTexture.wrapT = THREE.ClampToEdgeWrapping;
   coverTexture.generateMipmaps = true;
-  coverTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  coverTexture.minFilter = THREE.LinearMipmapNearestFilter;
   coverTexture.magFilter = THREE.LinearFilter;
   coverTexture.anisotropy = anisotropy;
   coverTexture.needsUpdate = true;
@@ -443,6 +446,8 @@ export function createMagazinePageComposer(
 
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, turnW, turnH);
     drawAspectFitImage(ctx, img, turnW, turnH);
@@ -577,7 +582,7 @@ export function createMagazinePageComposer(
     }
 
     const canvas = createPureWhiteCanvas(face.side, fanW, fanH, fanCreaseW);
-    const composed = createTexturePair(canvas, anisotropy);
+    const composed = createTexturePair(canvas, anisotropy, THREE.LinearMipmapLinearFilter);
     const entry: FaceEntry = {
       face,
       composed,

@@ -46,6 +46,7 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
   } = useAudioEngine();
 
   const isBusy = isSwapping || isEjecting;
+  const hasMultipleTapes = tapes.length > 1;
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
@@ -138,7 +139,7 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
   );
 
   const handlePrevTape = useCallback(() => {
-    if (isBusy) return;
+    if (isBusy || !hasMultipleTapes) return;
     const targetIndex = (currentTapeIndex - 1 + tapes.length) % tapes.length;
     const target = tapes[targetIndex];
     pendingSwapAnnouncementRef.current = isPlaying
@@ -146,10 +147,10 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
       : `Loaded Tape ${target.number}: ${target.title}`;
     prevTape();
     onAnnounce?.(`Swapping to Tape ${target.number}: ${target.title}`);
-  }, [currentTapeIndex, isBusy, isPlaying, onAnnounce, prevTape, tapes]);
+  }, [currentTapeIndex, hasMultipleTapes, isBusy, isPlaying, onAnnounce, prevTape, tapes]);
 
   const handleNextTape = useCallback(() => {
-    if (isBusy) return;
+    if (isBusy || !hasMultipleTapes) return;
     const targetIndex = (currentTapeIndex + 1) % tapes.length;
     const target = tapes[targetIndex];
     pendingSwapAnnouncementRef.current = isPlaying
@@ -157,7 +158,7 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
       : `Loaded Tape ${target.number}: ${target.title}`;
     nextTape();
     onAnnounce?.(`Swapping to Tape ${target.number}: ${target.title}`);
-  }, [currentTapeIndex, isBusy, isPlaying, nextTape, onAnnounce, tapes]);
+  }, [currentTapeIndex, hasMultipleTapes, isBusy, isPlaying, nextTape, onAnnounce, tapes]);
 
   const handleEject = useCallback(() => {
     if (isBusy) return;
@@ -167,8 +168,12 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
       ? `Playing Tape ${nextTarget.number}: ${nextTarget.title}`
       : `Loaded Tape ${nextTarget.number}: ${nextTarget.title}`;
     eject();
-    onAnnounce?.(`Ejecting Tape ${currentTape.number}, loading Tape ${nextTarget.number}`);
-  }, [currentTape.number, currentTapeIndex, eject, isBusy, isPlaying, onAnnounce, tapes]);
+    onAnnounce?.(
+      hasMultipleTapes
+        ? `Ejecting Tape ${currentTape.number}, loading Tape ${nextTarget.number}`
+        : `Reloading Tape ${currentTape.number}`
+    );
+  }, [currentTape.number, currentTapeIndex, eject, hasMultipleTapes, isBusy, isPlaying, onAnnounce, tapes]);
 
   const handleSwapComplete = useCallback(() => {
     completeSwap();
@@ -362,48 +367,51 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
           </button>
 
           {isMenuOpen && (
-            <ul
-              ref={listboxRef}
-              id="mixtape-playlist-listbox"
-              className="mixtape-playlist__menu"
-              role="listbox"
-              tabIndex={-1}
-              aria-labelledby="mixtape-playlist-trigger"
-              aria-activedescendant={activeOptionId}
-              onKeyDown={handleListboxKeyDown}
-            >
-              {tapes.map((tape, idx) => {
-                const isSelected = idx === currentTapeIndex;
-                const isHighlighted = idx === highlightedIndex;
-                return (
-                  <li
-                    key={tape.id}
-                    id={`mixtape-track-option-${tape.id}`}
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`mixtape-playlist__option ${isSelected ? 'is-selected' : ''} ${
-                      isHighlighted ? 'is-highlighted' : ''
-                    } ${isSelected && isPlaying ? 'is-playing' : ''}`}
-                    onPointerEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => handleSelectTape(idx)}
-                  >
-                    <span className="mixtape-playlist__option-num">{tape.number}</span>
+            <div className="mixtape-playlist__menu">
+              <ul
+                ref={listboxRef}
+                id="mixtape-playlist-listbox"
+                className="mixtape-playlist__list"
+                role="listbox"
+                tabIndex={-1}
+                aria-labelledby="mixtape-playlist-trigger"
+                aria-activedescendant={activeOptionId}
+                onKeyDown={handleListboxKeyDown}
+              >
+                {tapes.map((tape, idx) => {
+                  const isSelected = idx === currentTapeIndex;
+                  const isHighlighted = idx === highlightedIndex;
+                  return (
+                    <li
+                      key={tape.id}
+                      id={`mixtape-track-option-${tape.id}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`mixtape-playlist__option ${isSelected ? 'is-selected' : ''} ${
+                        isHighlighted ? 'is-highlighted' : ''
+                      } ${isSelected && isPlaying ? 'is-playing' : ''}`}
+                      onPointerEnter={() => setHighlightedIndex(idx)}
+                      onClick={() => handleSelectTape(idx)}
+                    >
+                      <span className="mixtape-playlist__option-num">{tape.number}</span>
 
-                    <span className="mixtape-playlist__option-body">
-                      <span className="mixtape-playlist__option-title">{tape.title}</span>
-                      <span className="mixtape-playlist__option-subtitle">{tape.subtitle}</span>
-                    </span>
-
-                    <span className="mixtape-playlist__option-meta">
-                      <span className="mixtape-playlist__option-duration">{tape.duration}</span>
-                      <span className="mixtape-playlist__option-indicator" aria-hidden="true">
-                        {isSelected && <Check size={13} strokeWidth={2} />}
+                      <span className="mixtape-playlist__option-body">
+                        <span className="mixtape-playlist__option-title">{tape.title}</span>
+                        <span className="mixtape-playlist__option-subtitle">{tape.subtitle}</span>
                       </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+
+                      <span className="mixtape-playlist__option-meta">
+                        <span className="mixtape-playlist__option-duration">{tape.duration}</span>
+                        <span className="mixtape-playlist__option-indicator" aria-hidden="true">
+                          {isSelected && <Check size={13} strokeWidth={2} />}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mixtape-playlist__note">More tracks will be added soon.</p>
+            </div>
           )}
         </div>
       </header>
@@ -487,7 +495,7 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
             type="button"
             className="mixtape-transport__icon-btn"
             onClick={handlePrevTape}
-            disabled={isBusy}
+            disabled={isBusy || !hasMultipleTapes}
             aria-label="Previous tape"
           >
             <SkipBack size={16} strokeWidth={1.6} aria-hidden="true" />
@@ -523,12 +531,14 @@ export function MixtapePage({ onAnnounce }: MixtapePageProps) {
             type="button"
             className="mixtape-transport__icon-btn"
             onClick={handleNextTape}
-            disabled={isBusy}
+            disabled={isBusy || !hasMultipleTapes}
             aria-label="Next tape"
           >
             <SkipForward size={16} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
+
+        <p className="mixtape-coming-soon">More tracks will be added soon.</p>
       </div>
     </section>
   );
