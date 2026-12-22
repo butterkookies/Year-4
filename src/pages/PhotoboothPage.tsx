@@ -135,7 +135,7 @@ function computeCaptureSize(lensAspect: number, maxWidth = 640): { w: number; h:
   return { w, h };
 }
 
-function hasNonBlackVideoPixels(
+function hasVisibleVideoFrame(
   videoEl: HTMLVideoElement,
   sampleCanvas: HTMLCanvasElement
 ): boolean {
@@ -143,18 +143,20 @@ function hasNonBlackVideoPixels(
     return false;
   }
   const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return true;
+  if (!ctx) return false;
   try {
     ctx.drawImage(videoEl, 0, 0, sampleCanvas.width, sampleCanvas.height);
     const { data } = ctx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
+    let minLuma = 255;
+    let maxLuma = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 3 || data[i + 1] > 3 || data[i + 2] > 3) {
-        return true;
-      }
+      const luma = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
+      if (luma < minLuma) minLuma = luma;
+      if (luma > maxLuma) maxLuma = luma;
     }
-    return false;
+    return maxLuma >= 32 || maxLuma - minLuma >= 14;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -374,8 +376,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     let lastDecodedFrames = -1;
     let stalledTicks = 0;
     const sampleCanvas = document.createElement('canvas');
-    sampleCanvas.width = 8;
-    sampleCanvas.height = 8;
+    sampleCanvas.width = 16;
+    sampleCanvas.height = 16;
 
     const evaluateHealth = async () => {
       if (cancelled) return;
@@ -420,8 +422,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       }
       lastDecodedFrames = stats.framesDecoded;
 
-      const nonBlack = hasNonBlackVideoPixels(el, sampleCanvas);
-      setRemoteVideoLive(nonBlack);
+      const visible = hasVisibleVideoFrame(el, sampleCanvas);
+      setRemoteVideoLive(visible);
     };
 
     const handleResumeAndCheck = () => {
@@ -484,12 +486,23 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
 
   // Receiver-driven relay negotiation: pause partner's JPEG relay only while WebRTC video is healthy
   useEffect(() => {
-    if (sessionKind === 'realtime' && signaling.partnerConnected && step === 'viewfinder') {
+    if (sessionKind !== 'realtime' || !signaling.partnerConnected || step !== 'viewfinder') {
+      return;
+    }
+    controllerRef.current?.send({
+      type: 'media-health',
+      needsRelay: !remoteVideoLive,
+    });
+    if (remoteVideoLive) return;
+
+    // Heartbeat while waiting for healthy WebRTC video so a raced/dropped signal can't leave sender paused
+    const heartbeatId = window.setInterval(() => {
       controllerRef.current?.send({
         type: 'media-health',
-        needsRelay: !remoteVideoLive,
+        needsRelay: true,
       });
-    }
+    }, 2500);
+    return () => window.clearInterval(heartbeatId);
   }, [remoteVideoLive, signaling.partnerConnected, sessionKind, step]);
 
   // DataChannel live preview relay (~6.7 fps JPEG <= 15.2 KB) while partner requests relay
@@ -516,7 +529,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       }
 
       const aspect = Math.max(0.65, Math.min(1.4, FRAME_STYLES[frameStyleRef.current].lensAspect));
-      const targetW = 288;
+      const targetW = 240;
       const targetH = Math.round(targetW / aspect);
       if (relayCanvas.width !== targetW || relayCanvas.height !== targetH) {
         relayCanvas.width = targetW;
@@ -548,9 +561,11 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       relayCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
       relayCtx.restore();
 
-      let dataUrl = relayCanvas.toDataURL('image/jpeg', 0.48);
-      if (dataUrl.length > 15200) {
-        dataUrl = relayCanvas.toDataURL('image/jpeg', 0.34);
+      const qualities = [0.55, 0.42, 0.30, 0.22];
+      let dataUrl = '';
+      for (const q of qualities) {
+        dataUrl = relayCanvas.toDataURL('image/jpeg', q);
+        if (dataUrl.length <= 12000) break;
       }
       controllerRef.current?.send({ type: 'preview-frame', dataUrl });
     };
@@ -1249,11 +1264,15 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       ? isGuestRealtime
         ? 'Cam 01 · Live'
         : 'Cam 02 · Live'
-      : activeGhostFrame
-        ? 'Partner · Turn'
-        : sessionKind === 'solo'
-          ? 'Cam 02 · Studio'
-          : 'Partner · Waiting';
+      : sessionKind === 'realtime' && signaling.partnerConnected
+        ? isGuestRealtime
+          ? 'Cam 01 · Connecting'
+          : 'Cam 02 · Connecting'
+        : activeGhostFrame
+          ? 'Partner · Turn'
+          : sessionKind === 'solo'
+            ? 'Cam 02 · Studio'
+            : 'Partner · Waiting';
 
   const renderLocalFrame = () => (
     <div

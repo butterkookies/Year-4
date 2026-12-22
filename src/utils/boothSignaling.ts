@@ -96,7 +96,7 @@ export interface BoothSignalingSnapshot {
 }
 
 const ASYNC_STORAGE_PREFIX = 'year4:booth-async:';
-const CUT_CHUNK_SIZE = 16384;
+const CUT_CHUNK_SIZE = 12000;
 
 export function normalizeRoomCode(raw?: string | null): string {
   if (!raw) return '';
@@ -176,11 +176,13 @@ interface IncomingChunkBuffer {
 export class BoothSignalingController {
   private peer: Peer | null = null;
   private dataConn: DataConnection | null = null;
-  private mediaConn: MediaConnection | null = null;
+  private outgoingMediaConn: MediaConnection | null = null;
+  private incomingMediaConn: MediaConnection | null = null;
   private remotePeerId: string | null = null;
   private localStream: MediaStream | null = null;
   private connectTimeoutId: number | null = null;
   private retryTimeoutId: number | null = null;
+  private mediaRequestTimerId: number | null = null;
   private incomingChunks: Map<string, IncomingChunkBuffer> = new Map();
   private destroyed = false;
 
@@ -217,6 +219,10 @@ export class BoothSignalingController {
     if (this.retryTimeoutId !== null) {
       window.clearTimeout(this.retryTimeoutId);
       this.retryTimeoutId = null;
+    }
+    if (this.mediaRequestTimerId !== null) {
+      window.clearTimeout(this.mediaRequestTimerId);
+      this.mediaRequestTimerId = null;
     }
   }
 
@@ -594,10 +600,10 @@ export class BoothSignalingController {
         hasLocalStream: Boolean(this.localStream),
       });
 
-      // Deterministic single-initiator media call: only host initiates when it has a stream.
-      // If host has no stream, guest initiates upon receiving host's hello(hasLocalStream: false).
-      if (role === 'host' && this.localStream) {
-        this.initiateMediaCall(conn.peer, this.localStream);
+      // Dual unidirectional media calls: each peer always calls out as the Offerer
+      // to avoid PeerJS 1.5.5's answer(stream) Unified-Plan bug on iOS Safari.
+      if (this.localStream) {
+        this.initiateOutgoingMediaCall(conn.peer, this.localStream);
       }
 
       onOpenCallback?.();
@@ -647,21 +653,23 @@ export class BoothSignalingController {
               ? `Partner connected · Turn-Based (${this.snapshot.roomCode})`
               : `Partner connected · Synced (${this.snapshot.roomCode})`,
         });
-        if (
-          role === 'guest' &&
-          !raw.hasLocalStream &&
-          this.localStream &&
-          !this.mediaConn
-        ) {
-          this.initiateMediaCall(conn.peer, this.localStream);
+        if (raw.hasLocalStream && !this.incomingMediaConn) {
+          if (this.mediaRequestTimerId !== null) {
+            window.clearTimeout(this.mediaRequestTimerId);
+          }
+          this.mediaRequestTimerId = window.setTimeout(() => {
+            this.mediaRequestTimerId = null;
+            if (!this.destroyed && this.dataConn === conn && !this.incomingMediaConn) {
+              this.send({ type: 'request-media-call' });
+            }
+          }, 2000);
         }
       } else if (
         raw.type === 'request-media-call' &&
         this.localStream &&
-        this.remotePeerId &&
-        (role === 'host' || !this.mediaConn)
+        this.remotePeerId
       ) {
-        this.initiateMediaCall(this.remotePeerId, this.localStream);
+        this.initiateOutgoingMediaCall(this.remotePeerId, this.localStream);
       }
       this.callbacks.onMessage(raw);
     });
@@ -670,11 +678,24 @@ export class BoothSignalingController {
       if (this.destroyed || this.dataConn !== conn) return;
       this.dataConn = null;
       this.incomingChunks.clear();
-      if (this.mediaConn) {
-        const activeCall = this.mediaConn;
-        this.mediaConn = null;
+      if (this.mediaRequestTimerId !== null) {
+        window.clearTimeout(this.mediaRequestTimerId);
+        this.mediaRequestTimerId = null;
+      }
+      if (this.outgoingMediaConn) {
+        const activeOut = this.outgoingMediaConn;
+        this.outgoingMediaConn = null;
         try {
-          activeCall.close();
+          activeOut.close();
+        } catch {
+          // Ignore
+        }
+      }
+      if (this.incomingMediaConn) {
+        const activeIn = this.incomingMediaConn;
+        this.incomingMediaConn = null;
+        try {
+          activeIn.close();
         } catch {
           // Ignore
         }
@@ -696,42 +717,9 @@ export class BoothSignalingController {
     });
   }
 
-  private bindMediaCallLifecycle(call: MediaConnection): void {
-    const clearCurrentCall = () => {
-      if (this.destroyed || this.mediaConn !== call) return;
-      this.mediaConn = null;
-      this.emit({ partnerHasStream: false });
-      this.callbacks.onRemoteStream(null);
-    };
-
-    call.on('stream', (remoteStream) => {
-      if (this.destroyed || this.mediaConn !== call) return;
-      this.emit({ partnerHasStream: true });
-      this.callbacks.onRemoteStream(remoteStream);
-    });
-
-    call.on('close', clearCurrentCall);
-    call.on('error', clearCurrentCall);
-
-    const pc = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
-    if (pc) {
-      const handleIceChange = () => {
-        if (this.destroyed || this.mediaConn !== call) {
-          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
-          return;
-        }
-        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
-          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
-          clearCurrentCall();
-        }
-      };
-      pc.addEventListener('iceconnectionstatechange', handleIceChange);
-    }
-  }
-
   private attachIncomingCall(call: MediaConnection): void {
-    const prevCall = this.mediaConn;
-    this.mediaConn = call;
+    const prevCall = this.incomingMediaConn;
+    this.incomingMediaConn = call;
     if (prevCall && prevCall !== call) {
       try {
         prevCall.close();
@@ -739,25 +727,70 @@ export class BoothSignalingController {
         // Ignore
       }
     }
-    call.answer(this.localStream ?? undefined);
-    this.bindMediaCallLifecycle(call);
+    if (this.mediaRequestTimerId !== null) {
+      window.clearTimeout(this.mediaRequestTimerId);
+      this.mediaRequestTimerId = null;
+    }
+
+    // Answer receive-only (no local stream) so PeerJS never adds tracks before setRemoteDescription
+    call.answer();
+
+    const clearIncoming = () => {
+      if (this.destroyed || this.incomingMediaConn !== call) return;
+      this.incomingMediaConn = null;
+      this.emit({ partnerHasStream: false });
+      this.callbacks.onRemoteStream(null);
+    };
+
+    call.on('stream', (remoteStream) => {
+      if (this.destroyed || this.incomingMediaConn !== call) return;
+      if (remoteStream.getVideoTracks().length === 0) return;
+      this.emit({ partnerHasStream: true });
+      this.callbacks.onRemoteStream(remoteStream);
+    });
+
+    call.on('close', clearIncoming);
+    call.on('error', clearIncoming);
+
+    const pc = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
+    if (pc) {
+      const handleIceChange = () => {
+        if (this.destroyed || this.incomingMediaConn !== call) {
+          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
+          return;
+        }
+        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
+          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
+          clearIncoming();
+        }
+      };
+      pc.addEventListener('iceconnectionstatechange', handleIceChange);
+    }
   }
 
-  private initiateMediaCall(targetPeerId: string, stream: MediaStream): void {
+  private initiateOutgoingMediaCall(targetPeerId: string, stream: MediaStream): void {
     if (!this.peer || this.peer.destroyed || this.destroyed) return;
     try {
-      const call = this.peer.call(targetPeerId, stream);
-      if (!call) return;
-      const prevCall = this.mediaConn;
-      this.mediaConn = call;
-      if (prevCall && prevCall !== call) {
+      const prevCall = this.outgoingMediaConn;
+      if (prevCall) {
+        this.outgoingMediaConn = null;
         try {
           prevCall.close();
         } catch {
           // Ignore
         }
       }
-      this.bindMediaCallLifecycle(call);
+      const call = this.peer.call(targetPeerId, stream);
+      if (!call) return;
+      this.outgoingMediaConn = call;
+
+      const clearOutgoing = () => {
+        if (this.outgoingMediaConn === call) {
+          this.outgoingMediaConn = null;
+        }
+      };
+      call.on('close', clearOutgoing);
+      call.on('error', clearOutgoing);
     } catch {
       // Ignore transient call negotiation error
     }
@@ -769,7 +802,7 @@ export class BoothSignalingController {
   }
 
   public async getInboundVideoStats(): Promise<{ framesDecoded: number; iceState: string } | null> {
-    const pc = (this.mediaConn as unknown as { peerConnection?: RTCPeerConnection } | null)
+    const pc = (this.incomingMediaConn as unknown as { peerConnection?: RTCPeerConnection } | null)
       ?.peerConnection;
     if (!pc) return null;
     try {
@@ -793,18 +826,12 @@ export class BoothSignalingController {
     if (!stream || !this.snapshot.partnerConnected || !this.remotePeerId) {
       return;
     }
-    if (this.snapshot.role === 'host') {
-      this.initiateMediaCall(this.remotePeerId, stream);
-    } else if (!this.mediaConn && !this.snapshot.partnerHasStream) {
-      this.initiateMediaCall(this.remotePeerId, stream);
-    } else {
-      this.send({ type: 'request-media-call' });
-    }
+    this.initiateOutgoingMediaCall(this.remotePeerId, stream);
   }
 
   /**
    * Sends a captured JPEG frame safely across Safari/Chrome WebRTC DataChannels
-   * by splitting it into 16 KB chunks and reassembling on the receiving peer.
+   * by splitting it into 12 KB chunks (under PeerJS's 16.3 KB MTU) and reassembling on receipt.
    */
   public sendCutFrame(sessionId: string, cutIndex: number, dataUrl: string): boolean {
     if (!this.dataConn || !this.dataConn.open) {
@@ -847,13 +874,22 @@ export class BoothSignalingController {
     this.remotePeerId = null;
     this.incomingChunks.clear();
 
-    if (this.mediaConn) {
+    if (this.outgoingMediaConn) {
       try {
-        this.mediaConn.close();
+        this.outgoingMediaConn.close();
       } catch {
         // Ignore
       }
-      this.mediaConn = null;
+      this.outgoingMediaConn = null;
+    }
+
+    if (this.incomingMediaConn) {
+      try {
+        this.incomingMediaConn.close();
+      } catch {
+        // Ignore
+      }
+      this.incomingMediaConn = null;
     }
 
     if (this.dataConn) {
