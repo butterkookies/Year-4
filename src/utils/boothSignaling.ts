@@ -1,5 +1,5 @@
 import type Peer from 'peerjs';
-import type { DataConnection, MediaConnection } from 'peerjs';
+import type { DataConnection } from 'peerjs';
 import type { BoothMode } from '../types/journal';
 import type { FrameStyleId, PaperToneId } from './stripCompositor';
 
@@ -30,10 +30,6 @@ export type BoothSignalMessage =
       type: 'hello';
       role: 'host' | 'guest';
       mode: BoothMode;
-      hasLocalStream: boolean;
-    }
-  | {
-      type: 'request-media-call';
     }
   | {
       type: 'state-sync';
@@ -67,12 +63,8 @@ export type BoothSignalMessage =
       timestamp: number;
     }
   | {
-      type: 'media-health';
-      needsRelay: boolean;
-    }
-  | {
-      type: 'preview-frame';
-      dataUrl: string;
+      type: 'preview-bin';
+      bytes: ArrayBuffer | Uint8Array;
     }
   | {
       type: 'return-viewfinder';
@@ -90,7 +82,6 @@ export interface BoothSignalingSnapshot {
   role: 'host' | 'guest' | null;
   mode: BoothSessionKind;
   partnerConnected: boolean;
-  partnerHasStream: boolean;
   statusMessage: string;
   errorMessage: string | null;
 }
@@ -163,7 +154,7 @@ function isBoothSignalMessage(payload: unknown): payload is BoothSignalMessage {
 
 export interface BoothSignalingCallbacks {
   onStateChange: (snapshot: BoothSignalingSnapshot) => void;
-  onRemoteStream: (stream: MediaStream | null) => void;
+  onPreviewFrame: (bytes: ArrayBuffer) => void;
   onMessage: (message: BoothSignalMessage) => void;
 }
 
@@ -176,13 +167,8 @@ interface IncomingChunkBuffer {
 export class BoothSignalingController {
   private peer: Peer | null = null;
   private dataConn: DataConnection | null = null;
-  private outgoingMediaConn: MediaConnection | null = null;
-  private incomingMediaConn: MediaConnection | null = null;
-  private remotePeerId: string | null = null;
-  private localStream: MediaStream | null = null;
   private connectTimeoutId: number | null = null;
   private retryTimeoutId: number | null = null;
-  private mediaRequestTimerId: number | null = null;
   private incomingChunks: Map<string, IncomingChunkBuffer> = new Map();
   private destroyed = false;
 
@@ -193,7 +179,6 @@ export class BoothSignalingController {
     role: null,
     mode: 'realtime',
     partnerConnected: false,
-    partnerHasStream: false,
     statusMessage: 'Ready to connect',
     errorMessage: null,
   };
@@ -220,10 +205,6 @@ export class BoothSignalingController {
       window.clearTimeout(this.retryTimeoutId);
       this.retryTimeoutId = null;
     }
-    if (this.mediaRequestTimerId !== null) {
-      window.clearTimeout(this.mediaRequestTimerId);
-      this.mediaRequestTimerId = null;
-    }
   }
 
   public startSoloPreview(): void {
@@ -234,20 +215,14 @@ export class BoothSignalingController {
       role: 'host',
       mode: 'solo',
       partnerConnected: true,
-      partnerHasStream: false,
       statusMessage: 'Solo Studio ready — capture anytime',
       errorMessage: null,
     });
   }
 
-  public async createRoom(
-    rawCode: string,
-    mode: BoothMode,
-    localStream: MediaStream | null
-  ): Promise<string> {
+  public async createRoom(rawCode: string, mode: BoothMode): Promise<string> {
     this.teardownConnections();
     this.destroyed = false;
-    this.localStream = localStream;
 
     const code = normalizeRoomCode(rawCode) || generateRoomCode();
     const peerId = buildHostPeerId(code);
@@ -258,7 +233,6 @@ export class BoothSignalingController {
       role: 'host',
       mode,
       partnerConnected: false,
-      partnerHasStream: false,
       statusMessage: `Opening room ${code}…`,
       errorMessage: null,
     });
@@ -339,14 +313,6 @@ export class BoothSignalingController {
         this.attachDataConnection(conn, 'host', mode);
       });
 
-      peer.on('call', (call) => {
-        if (this.destroyed) {
-          call.close();
-          return;
-        }
-        this.attachIncomingCall(call);
-      });
-
       peer.on('disconnected', () => {
         if (this.destroyed || peer.destroyed) return;
         try {
@@ -376,11 +342,7 @@ export class BoothSignalingController {
     });
   }
 
-  public async joinRoom(
-    rawCode: string,
-    mode: BoothMode,
-    localStream: MediaStream | null
-  ): Promise<boolean> {
+  public async joinRoom(rawCode: string, mode: BoothMode): Promise<boolean> {
     const code = normalizeRoomCode(rawCode);
     if (code.length < 4) {
       this.emit({
@@ -393,11 +355,9 @@ export class BoothSignalingController {
 
     this.teardownConnections();
     this.destroyed = false;
-    this.localStream = localStream;
 
     const hostPeerId = buildHostPeerId(code);
     const guestPeerId = buildGuestPeerId(code);
-    this.remotePeerId = hostPeerId;
 
     this.emit({
       status: 'connecting',
@@ -405,7 +365,6 @@ export class BoothSignalingController {
       role: 'guest',
       mode,
       partnerConnected: false,
-      partnerHasStream: false,
       statusMessage: `Joining room ${code}…`,
       errorMessage: null,
     });
@@ -494,14 +453,6 @@ export class BoothSignalingController {
         this.attachDataConnection(conn, 'guest', mode, () => finish(true));
       });
 
-      peer.on('call', (call) => {
-        if (this.destroyed) {
-          call.close();
-          return;
-        }
-        this.attachIncomingCall(call);
-      });
-
       peer.on('disconnected', () => {
         if (this.destroyed || peer.destroyed) return;
         try {
@@ -571,7 +522,6 @@ export class BoothSignalingController {
   ): void {
     const prevConn = this.dataConn;
     this.dataConn = conn;
-    this.remotePeerId = conn.peer;
     if (prevConn && prevConn !== conn) {
       try {
         prevConn.close();
@@ -597,20 +547,24 @@ export class BoothSignalingController {
         type: 'hello',
         role,
         mode,
-        hasLocalStream: Boolean(this.localStream),
       });
-
-      // Dual unidirectional media calls: each peer always calls out as the Offerer
-      // to avoid PeerJS 1.5.5's answer(stream) Unified-Plan bug on iOS Safari.
-      if (this.localStream) {
-        this.initiateOutgoingMediaCall(conn.peer, this.localStream);
-      }
 
       onOpenCallback?.();
     });
 
     conn.on('data', (raw) => {
       if (this.destroyed || this.dataConn !== conn || !isBoothSignalMessage(raw)) return;
+
+      // Fast path: binary live preview frames bypass React state/onMessage completely
+      if (raw.type === 'preview-bin') {
+        const bytes = raw.bytes;
+        if (bytes instanceof ArrayBuffer) {
+          this.callbacks.onPreviewFrame(bytes);
+        } else if (bytes instanceof Uint8Array) {
+          this.callbacks.onPreviewFrame(bytes.slice().buffer);
+        }
+        return;
+      }
 
       // Reassemble chunked high-res cut frames across WebRTC DataChannel
       if (raw.type === 'cut-chunk') {
@@ -646,30 +600,12 @@ export class BoothSignalingController {
         const nextMode: BoothSessionKind =
           role === 'guest' ? raw.mode : this.snapshot.mode;
         this.emit({
-          partnerHasStream: raw.hasLocalStream,
           mode: nextMode,
           statusMessage:
             nextMode === 'async'
               ? `Partner connected · Turn-Based (${this.snapshot.roomCode})`
               : `Partner connected · Synced (${this.snapshot.roomCode})`,
         });
-        if (raw.hasLocalStream && !this.incomingMediaConn) {
-          if (this.mediaRequestTimerId !== null) {
-            window.clearTimeout(this.mediaRequestTimerId);
-          }
-          this.mediaRequestTimerId = window.setTimeout(() => {
-            this.mediaRequestTimerId = null;
-            if (!this.destroyed && this.dataConn === conn && !this.incomingMediaConn) {
-              this.send({ type: 'request-media-call' });
-            }
-          }, 2000);
-        }
-      } else if (
-        raw.type === 'request-media-call' &&
-        this.localStream &&
-        this.remotePeerId
-      ) {
-        this.initiateOutgoingMediaCall(this.remotePeerId, this.localStream);
       }
       this.callbacks.onMessage(raw);
     });
@@ -678,33 +614,9 @@ export class BoothSignalingController {
       if (this.destroyed || this.dataConn !== conn) return;
       this.dataConn = null;
       this.incomingChunks.clear();
-      if (this.mediaRequestTimerId !== null) {
-        window.clearTimeout(this.mediaRequestTimerId);
-        this.mediaRequestTimerId = null;
-      }
-      if (this.outgoingMediaConn) {
-        const activeOut = this.outgoingMediaConn;
-        this.outgoingMediaConn = null;
-        try {
-          activeOut.close();
-        } catch {
-          // Ignore
-        }
-      }
-      if (this.incomingMediaConn) {
-        const activeIn = this.incomingMediaConn;
-        this.incomingMediaConn = null;
-        try {
-          activeIn.close();
-        } catch {
-          // Ignore
-        }
-      }
-      this.callbacks.onRemoteStream(null);
       this.emit({
         status: this.snapshot.role === 'host' ? 'waiting' : 'idle',
         partnerConnected: false,
-        partnerHasStream: false,
         statusMessage: 'Partner disconnected — waiting for reconnection',
       });
     });
@@ -717,116 +629,31 @@ export class BoothSignalingController {
     });
   }
 
-  private attachIncomingCall(call: MediaConnection): void {
-    const prevCall = this.incomingMediaConn;
-    this.incomingMediaConn = call;
-    if (prevCall && prevCall !== call) {
-      try {
-        prevCall.close();
-      } catch {
-        // Ignore
-      }
-    }
-    if (this.mediaRequestTimerId !== null) {
-      window.clearTimeout(this.mediaRequestTimerId);
-      this.mediaRequestTimerId = null;
-    }
-
-    // Answer receive-only (no local stream) so PeerJS never adds tracks before setRemoteDescription
-    call.answer();
-
-    const clearIncoming = () => {
-      if (this.destroyed || this.incomingMediaConn !== call) return;
-      this.incomingMediaConn = null;
-      this.emit({ partnerHasStream: false });
-      this.callbacks.onRemoteStream(null);
-    };
-
-    call.on('stream', (remoteStream) => {
-      if (this.destroyed || this.incomingMediaConn !== call) return;
-      if (remoteStream.getVideoTracks().length === 0) return;
-      this.emit({ partnerHasStream: true });
-      this.callbacks.onRemoteStream(remoteStream);
-    });
-
-    call.on('close', clearIncoming);
-    call.on('error', clearIncoming);
-
-    const pc = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
-    if (pc) {
-      const handleIceChange = () => {
-        if (this.destroyed || this.incomingMediaConn !== call) {
-          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
-          return;
-        }
-        if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
-          pc.removeEventListener('iceconnectionstatechange', handleIceChange);
-          clearIncoming();
-        }
-      };
-      pc.addEventListener('iceconnectionstatechange', handleIceChange);
-    }
-  }
-
-  private initiateOutgoingMediaCall(targetPeerId: string, stream: MediaStream): void {
-    if (!this.peer || this.peer.destroyed || this.destroyed) return;
-    try {
-      const prevCall = this.outgoingMediaConn;
-      if (prevCall) {
-        this.outgoingMediaConn = null;
-        try {
-          prevCall.close();
-        } catch {
-          // Ignore
-        }
-      }
-      const call = this.peer.call(targetPeerId, stream);
-      if (!call) return;
-      this.outgoingMediaConn = call;
-
-      const clearOutgoing = () => {
-        if (this.outgoingMediaConn === call) {
-          this.outgoingMediaConn = null;
-        }
-      };
-      call.on('close', clearOutgoing);
-      call.on('error', clearOutgoing);
-    } catch {
-      // Ignore transient call negotiation error
-    }
-  }
-
   public getDataChannelBufferedAmount(): number {
     const dc = (this.dataConn as unknown as { dataChannel?: RTCDataChannel } | null)?.dataChannel;
     return dc ? dc.bufferedAmount : 0;
   }
 
-  public async getInboundVideoStats(): Promise<{ framesDecoded: number; iceState: string } | null> {
-    const pc = (this.incomingMediaConn as unknown as { peerConnection?: RTCPeerConnection } | null)
-      ?.peerConnection;
-    if (!pc) return null;
+  /**
+   * Sends a single binary JPEG live preview frame over the DataChannel
+   * with backpressure gating so the channel stays responsive for shutter signals.
+   */
+  public sendPreviewFrame(bytes: ArrayBuffer): boolean {
+    if (!this.dataConn || !this.dataConn.open) {
+      return false;
+    }
+    if (this.getDataChannelBufferedAmount() > 32768) {
+      return false;
+    }
     try {
-      const stats = await pc.getStats();
-      let framesDecoded = 0;
-      stats.forEach((report) => {
-        if (report.type !== 'inbound-rtp') return;
-        const rtp = report as { kind?: string; mediaType?: string; framesDecoded?: number };
-        if (rtp.kind === 'video' || rtp.mediaType === 'video') {
-          framesDecoded += rtp.framesDecoded ?? 0;
-        }
-      });
-      return { framesDecoded, iceState: pc.iceConnectionState };
+      this.dataConn.send({
+        type: 'preview-bin',
+        bytes,
+      } satisfies BoothSignalMessage);
+      return true;
     } catch {
-      return null;
+      return false;
     }
-  }
-
-  public updateLocalStream(stream: MediaStream | null): void {
-    this.localStream = stream;
-    if (!stream || !this.snapshot.partnerConnected || !this.remotePeerId) {
-      return;
-    }
-    this.initiateOutgoingMediaCall(this.remotePeerId, stream);
   }
 
   /**
@@ -871,26 +698,7 @@ export class BoothSignalingController {
 
   private teardownConnections(): void {
     this.clearTimeoutTimer();
-    this.remotePeerId = null;
     this.incomingChunks.clear();
-
-    if (this.outgoingMediaConn) {
-      try {
-        this.outgoingMediaConn.close();
-      } catch {
-        // Ignore
-      }
-      this.outgoingMediaConn = null;
-    }
-
-    if (this.incomingMediaConn) {
-      try {
-        this.incomingMediaConn.close();
-      } catch {
-        // Ignore
-      }
-      this.incomingMediaConn = null;
-    }
 
     if (this.dataConn) {
       try {
@@ -909,8 +717,6 @@ export class BoothSignalingController {
       }
       this.peer = null;
     }
-
-    this.callbacks.onRemoteStream(null);
   }
 
   public destroy(): void {
