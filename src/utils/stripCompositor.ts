@@ -538,12 +538,24 @@ export async function composePhotoSheet(
     ctx.fillStyle = tone.mat;
     ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
 
+    const placeholderW = 640;
+    const placeholderH = Math.round(placeholderW / meta.lensAspect);
     const leftSrc =
       cut?.leftDataUrl ||
-      renderStudioPortraitPlaceholder({ slot: 'left', cutIndex: i });
+      renderStudioPortraitPlaceholder({
+        slot: 'left',
+        cutIndex: i,
+        width: placeholderW,
+        height: placeholderH,
+      });
     const rightSrc =
       cut?.rightDataUrl ||
-      renderStudioPortraitPlaceholder({ slot: 'right', cutIndex: i });
+      renderStudioPortraitPlaceholder({
+        slot: 'right',
+        cutIndex: i,
+        width: placeholderW,
+        height: placeholderH,
+      });
 
     const [leftImg, rightImg] = await Promise.all([
       loadImage(leftSrc).catch(() => null),

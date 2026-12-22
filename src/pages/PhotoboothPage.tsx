@@ -258,7 +258,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   printCaptionRef.current = printCaption;
 
   const activeMeta = FRAME_STYLES[frameStyle];
-  const clampedLensAspect = Math.max(0.65, Math.min(1.4, activeMeta.lensAspect));
+  const lensAspect = activeMeta.lensAspect;
+  const studioPreviewSize = useMemo(() => computeCaptureSize(lensAspect, 640), [lensAspect]);
 
   const studioLeftPreview = useMemo(
     () =>
@@ -266,10 +267,12 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         ? renderStudioPortraitPlaceholder({
             slot: 'left',
             cutIndex: currentCutIndex,
+            width: studioPreviewSize.w,
+            height: studioPreviewSize.h,
             label: 'CAM 01 · STUDIO',
           })
         : '',
-    [currentCutIndex, step]
+    [currentCutIndex, step, studioPreviewSize.h, studioPreviewSize.w]
   );
   const studioRightPreview = useMemo(
     () =>
@@ -277,10 +280,12 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         ? renderStudioPortraitPlaceholder({
             slot: 'right',
             cutIndex: currentCutIndex,
+            width: studioPreviewSize.w,
+            height: studioPreviewSize.h,
             label: 'CAM 02 · STUDIO',
           })
         : '',
-    [currentCutIndex, step]
+    [currentCutIndex, step, studioPreviewSize.h, studioPreviewSize.w]
   );
 
   const clearCaptureTimers = useCallback(() => {
@@ -484,7 +489,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       }
 
       const startedAt = performance.now();
-      const aspect = Math.max(0.65, Math.min(1.4, FRAME_STYLES[frameStyleRef.current].lensAspect));
+      const aspect = FRAME_STYLES[frameStyleRef.current].lensAspect;
       const targetW = 320;
       const targetH = Math.round(targetW / aspect);
       if (relayCanvas.width !== targetW || relayCanvas.height !== targetH) {
@@ -1307,7 +1312,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const renderLocalFrame = () => (
     <div
       className="booth-cam-frame"
-      style={{ aspectRatio: `${clampedLensAspect.toFixed(3)}` }}
+      style={{ aspectRatio: lensAspect.toFixed(6) }}
     >
       {localStream ? (
         <video
@@ -1333,7 +1338,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const renderRemoteFrame = () => (
     <div
       className="booth-cam-frame"
-      style={{ aspectRatio: `${clampedLensAspect.toFixed(3)}` }}
+      style={{ aspectRatio: lensAspect.toFixed(6) }}
     >
       {sessionKind === 'realtime' && signaling.partnerConnected && (
         <canvas
@@ -1578,7 +1583,10 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             </div>
 
             {/* Dual-Lens Split Viewfinder (matches Host/Guest strip side order) */}
-            <div className="booth-stage-wrap">
+            <div
+              className="booth-stage-wrap"
+              style={{ '--lens-aspect': lensAspect.toFixed(6) } as React.CSSProperties}
+            >
               <div className="booth-viewfinder-stage">
                 {isGuestRealtime ? (
                   <>
