@@ -75,6 +75,7 @@ class PersistentAudioEngine {
   private duckGain: GainNode | null = null;
   private synthGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private printerMasterGain: GainNode | null = null;
 
   private audioEl: HTMLAudioElement | null = null;
   private mediaSource: MediaElementAudioSourceNode | null = null;
@@ -1076,6 +1077,154 @@ class PersistentAudioEngine {
       noise.stop(start + leafDuration + 0.015);
     });
   };
+
+  /**
+   * Stops any active photobooth printer motor/feed SFX cleanly.
+   */
+  public stopPhotoPrinterSfx = (): void => {
+    const gain = this.printerMasterGain;
+    const ctx = this.ctx;
+    this.printerMasterGain = null;
+    if (!gain || !ctx) return;
+    try {
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    } catch {
+      // Ignore audio teardown errors
+    }
+  };
+
+  /**
+   * Synthesized thermal/dye-sub photobooth printer SFX:
+   * subtle stepper-motor whir + stepped matte-paper roller ticks + auto-cutter snip.
+   */
+  public playPhotoPrinterSfx = (durationSec = 2.75): void => {
+    this.stopPhotoPrinterSfx();
+    if (!this.unlock() || !this.ctx || !this.sfxGain) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime + (ctx.state === 'suspended' ? 0.015 : 0);
+    const total = Math.max(1.2, durationSec);
+    const feedEnd = total - 0.22;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(1.0, now + 0.04);
+    master.gain.setValueAtTime(1.0, now + total + 0.05);
+    master.connect(this.sfxGain);
+    this.printerMasterGain = master;
+
+    // Layer 1: Stepper motor whir (bandpassed sawtooth + subtle 13 Hz pulse)
+    const motorOsc = ctx.createOscillator();
+    motorOsc.type = 'sawtooth';
+    motorOsc.frequency.setValueAtTime(148, now);
+    motorOsc.frequency.linearRampToValueAtTime(162, now + feedEnd);
+
+    const motorFilter = ctx.createBiquadFilter();
+    motorFilter.type = 'bandpass';
+    motorFilter.frequency.setValueAtTime(430, now);
+    motorFilter.Q.value = 3.0;
+
+    const motorGain = ctx.createGain();
+    motorGain.gain.setValueAtTime(0.0001, now);
+    motorGain.gain.linearRampToValueAtTime(0.045, now + 0.08);
+    motorGain.gain.setValueAtTime(0.045, now + feedEnd - 0.08);
+    motorGain.gain.exponentialRampToValueAtTime(0.0001, now + feedEnd);
+
+    const lfoOsc = ctx.createOscillator();
+    lfoOsc.type = 'sine';
+    lfoOsc.frequency.value = 13;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0.012;
+
+    lfoOsc.connect(lfoDepth);
+    lfoDepth.connect(motorGain.gain);
+    motorOsc.connect(motorFilter);
+    motorFilter.connect(motorGain);
+    motorGain.connect(master);
+
+    motorOsc.start(now);
+    lfoOsc.start(now);
+    motorOsc.stop(now + feedEnd + 0.04);
+    lfoOsc.stop(now + feedEnd + 0.04);
+
+    // Layer 2: Stepped matte photo stock roller friction (9 gentle feed pulses)
+    const paperNoise = ctx.createBufferSource();
+    paperNoise.buffer = this.createShapedNoiseBuffer(ctx, feedEnd, 0.45);
+
+    const paperFilter = ctx.createBiquadFilter();
+    paperFilter.type = 'bandpass';
+    paperFilter.frequency.value = 1150;
+    paperFilter.Q.value = 1.6;
+
+    const paperGain = ctx.createGain();
+    paperGain.gain.setValueAtTime(0.0001, now);
+    const pulseCount = 9;
+    const pulseSpan = feedEnd / pulseCount;
+    for (let i = 0; i < pulseCount; i++) {
+      const pStart = now + i * pulseSpan;
+      const pPeak = pStart + pulseSpan * 0.28;
+      const pHold = pStart + pulseSpan * 0.72;
+      const pEnd = pStart + pulseSpan * 0.96;
+      const level = 0.095 + (i % 2) * 0.015;
+      paperGain.gain.linearRampToValueAtTime(level, pPeak);
+      paperGain.gain.setValueAtTime(level * 0.85, pHold);
+      paperGain.gain.linearRampToValueAtTime(0.025, pEnd);
+    }
+    paperGain.gain.exponentialRampToValueAtTime(0.0001, now + feedEnd + 0.02);
+
+    paperNoise.connect(paperFilter);
+    paperFilter.connect(paperGain);
+    paperGain.connect(master);
+    paperNoise.start(now);
+    paperNoise.stop(now + feedEnd + 0.04);
+
+    // Layer 3: Crisp auto-cutter snip + soft paper-release settle thud
+    const cutStart = now + total - 0.14;
+
+    const snipOsc = ctx.createOscillator();
+    snipOsc.type = 'square';
+    snipOsc.frequency.setValueAtTime(720, cutStart);
+    snipOsc.frequency.exponentialRampToValueAtTime(180, cutStart + 0.036);
+
+    const snipEnv = ctx.createGain();
+    snipEnv.gain.setValueAtTime(0.0001, cutStart);
+    snipEnv.gain.linearRampToValueAtTime(0.1, cutStart + 0.004);
+    snipEnv.gain.exponentialRampToValueAtTime(0.0001, cutStart + 0.038);
+
+    snipOsc.connect(snipEnv);
+    snipEnv.connect(master);
+    snipOsc.start(cutStart);
+    snipOsc.stop(cutStart + 0.05);
+
+    const thudOsc = ctx.createOscillator();
+    thudOsc.type = 'sine';
+    thudOsc.frequency.setValueAtTime(128, cutStart + 0.025);
+    thudOsc.frequency.exponentialRampToValueAtTime(52, cutStart + 0.115);
+
+    const thudEnv = ctx.createGain();
+    thudEnv.gain.setValueAtTime(0.0001, cutStart + 0.025);
+    thudEnv.gain.linearRampToValueAtTime(0.18, cutStart + 0.038);
+    thudEnv.gain.exponentialRampToValueAtTime(0.0001, cutStart + 0.125);
+
+    thudOsc.connect(thudEnv);
+    thudEnv.connect(master);
+    thudOsc.start(cutStart + 0.025);
+    thudOsc.stop(cutStart + 0.14);
+
+    thudOsc.onended = () => {
+      if (this.printerMasterGain === master) {
+        this.printerMasterGain = null;
+      }
+      try {
+        master.disconnect();
+      } catch {
+        // Ignore
+      }
+    };
+  };
 }
 
 export const audioEngine = new PersistentAudioEngine();
@@ -1104,5 +1253,7 @@ export function useAudioEngine() {
     playPaperFanSfx: audioEngine.playPaperFanSfx,
     playCoverOpenSfx: audioEngine.playCoverOpenSfx,
     playCoverCloseSfx: audioEngine.playCoverCloseSfx,
+    playPhotoPrinterSfx: audioEngine.playPhotoPrinterSfx,
+    stopPhotoPrinterSfx: audioEngine.stopPhotoPrinterSfx,
   };
 }

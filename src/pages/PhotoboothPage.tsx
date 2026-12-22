@@ -194,12 +194,15 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     roomStamp: string;
   } | null>(null);
   const [composedStrip, setComposedStrip] = useState<ComposedStripResult | null>(null);
+  const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [printRunId, setPrintRunId] = useState<number>(0);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const decodeBusyRef = useRef<boolean>(false);
   const pendingBlobRef = useRef<Blob | null>(null);
   const stripPresentationRef = useRef<HTMLDivElement | null>(null);
+  const printTimerRef = useRef<number | null>(null);
   const controllerRef = useRef<BoothSignalingController | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const captureTimersRef = useRef<number[]>([]);
@@ -258,6 +261,14 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const clearCaptureTimers = useCallback(() => {
     captureTimersRef.current.forEach((id) => window.clearTimeout(id));
     captureTimersRef.current = [];
+  }, []);
+
+  const clearPrintTimer = useCallback(() => {
+    if (printTimerRef.current !== null) {
+      window.clearTimeout(printTimerRef.current);
+      printTimerRef.current = null;
+    }
+    audioEngine.stopPhotoPrinterSfx();
   }, []);
 
   const stopLocalCamera = useCallback(() => {
@@ -783,8 +794,16 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         setLastCapturedCuts(cuts);
         setLastComposeMeta({ frameStyle: activeFrameStyle, subtitle, roomStamp });
         setComposedStrip(result);
+        clearPrintTimer();
+        setPrintRunId((n) => n + 1);
+        setIsPrinting(true);
         setStep('strip');
-        onAnnounce?.(`Your ${cutCount}-cut ${meta.label.toLowerCase()} is ready.`);
+        audioEngine.playPhotoPrinterSfx(2.75);
+        printTimerRef.current = window.setTimeout(() => {
+          printTimerRef.current = null;
+          setIsPrinting(false);
+        }, 2800);
+        onAnnounce?.(`Printing your ${cutCount}-cut ${meta.label.toLowerCase()}.`);
       } finally {
         isCapturingRef.current = false;
         isComposingRef.current = false;
@@ -794,7 +813,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         setShutterFlash(false);
       }
     },
-    [clearCaptureTimers, onAnnounce, waitForRemoteCut]
+    [clearCaptureTimers, clearPrintTimer, onAnnounce, waitForRemoteCut]
   );
 
   const runCaptureRef = useRef(runCaptureSequence);
@@ -911,11 +930,12 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
 
     return () => {
       clearCaptureTimers();
+      clearPrintTimer();
       stopLocalCamera();
       controller.destroy();
       controllerRef.current = null;
     };
-  }, [clearCaptureTimers, createSignalingController, stopLocalCamera]);
+  }, [clearCaptureTimers, clearPrintTimer, createSignalingController, stopLocalCamera]);
 
   const broadcastStateSync = useCallback(
     (patch: {
@@ -1089,6 +1109,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const handleTakeAnother = () => {
     if (isCapturingRef.current) return;
     audioEngine.playMechanicalClick(0.95);
+    clearPrintTimer();
+    setIsPrinting(false);
     setStep('viewfinder');
     setCurrentCutIndex(0);
     setCapturedCount(0);
@@ -1106,6 +1128,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const handleBackToConnect = () => {
     if (isCapturingRef.current) return;
     clearCaptureTimers();
+    clearPrintTimer();
+    setIsPrinting(false);
     clearActiveRoomSession();
     setRestorableSession(null);
     setConfirmingLeave(false);
@@ -1153,6 +1177,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   };
 
   const handleStripPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isPrinting) return;
     const el = stripPresentationRef.current;
     if (!el) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
@@ -1647,25 +1672,39 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             )}
 
             <div className="booth-review-grid">
-              <div
-                ref={stripPresentationRef}
-                className={`booth-strip-presentation booth-strip-presentation--${composedStrip.frameStyle}`}
-                onPointerMove={handleStripPointerMove}
-                onPointerLeave={handleStripPointerLeave}
-              >
-                <img
-                  src={composedStrip.dataUrl}
-                  alt={`${FRAME_STYLES[composedStrip.frameStyle].label} keepsake print`}
-                  className="booth-strip-image"
-                />
+              <div className={`booth-printer-stage booth-printer-stage--${composedStrip.frameStyle}`}>
+                <div
+                  className={`booth-printer-slot${isPrinting ? ' is-printing' : ''}`}
+                  aria-hidden="true"
+                >
+                  <span className="booth-printer-slit" />
+                  <span className="booth-printer-led" />
+                </div>
+                <div className="booth-printer-chute">
+                  <div
+                    key={printRunId}
+                    ref={stripPresentationRef}
+                    className={`booth-strip-presentation booth-strip-presentation--${composedStrip.frameStyle}${isPrinting ? ' is-printing' : ''}`}
+                    onPointerMove={handleStripPointerMove}
+                    onPointerLeave={handleStripPointerLeave}
+                  >
+                    <img
+                      src={composedStrip.dataUrl}
+                      alt={`${FRAME_STYLES[composedStrip.frameStyle].label} keepsake print`}
+                      className="booth-strip-image"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="booth-review-panel paper-surface">
+              <div className={`booth-review-panel paper-surface${isPrinting ? ' is-printing' : ''}`}>
                 <div className="booth-review-head">
                   <span className="editorial-kicker">
                     {FRAME_STYLES[composedStrip.frameStyle].label}
                   </span>
-                  <h3 className="editorial-title booth-review-title">Print Ready</h3>
+                  <h3 className="editorial-title booth-review-title">
+                    {isPrinting ? 'Printing…' : 'Print Ready'}
+                  </h3>
                 </div>
 
                 <label className="booth-caption-field">
@@ -1703,7 +1742,12 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                 </div>
 
                 <div className="booth-strip-actions">
-                  <button type="button" className="journal-btn" onClick={handleDownloadStrip}>
+                  <button
+                    type="button"
+                    className="journal-btn"
+                    disabled={isPrinting}
+                    onClick={handleDownloadStrip}
+                  >
                     <Download size={15} aria-hidden="true" />
                     Download PNG
                   </button>

@@ -804,6 +804,73 @@
   gap: clamp(20px, 3vw, 36px);
 }
 
+.booth-printer-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(92vw, 520px);
+}
+
+.booth-printer-stage--landscape-4 {
+  max-width: min(92vw, 590px);
+}
+
+.booth-printer-slot {
+  position: relative;
+  z-index: 2;
+  width: calc(100% + 28px);
+  max-width: min(92vw, 520px);
+  height: 16px;
+  border-radius: 5px;
+  background-color: #1d1d1b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.booth-printer-stage--landscape-4 .booth-printer-slot {
+  max-width: min(92vw, 590px);
+}
+
+.booth-printer-slit {
+  width: calc(100% - 24px);
+  height: 5px;
+  border-radius: 999px;
+  background-color: #090908;
+}
+
+.booth-printer-led {
+  position: absolute;
+  right: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: #346b4c;
+  transition: background-color 220ms var(--ease-editorial);
+}
+
+.booth-printer-slot.is-printing .booth-printer-led {
+  background-color: #e2a03f;
+  animation: boothPrinterLed 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes boothPrinterLed {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.booth-printer-chute {
+  overflow: hidden;
+  margin-top: -2px;
+  padding: 2px 4px 6px;
+}
+
 .booth-strip-presentation {
   padding: 10px;
   border-radius: var(--radius-xs);
@@ -813,6 +880,50 @@
   align-items: center;
   justify-content: center;
   transition: transform 200ms var(--ease-editorial);
+}
+
+.booth-strip-presentation.is-printing {
+  animation: boothPrinterFeed 2750ms cubic-bezier(0.25, 0.72, 0.35, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes boothPrinterFeed {
+  0% {
+    transform: translateY(-102%);
+  }
+  12% {
+    transform: translateY(-82%);
+  }
+  18% {
+    transform: translateY(-79%);
+  }
+  32% {
+    transform: translateY(-58%);
+  }
+  38% {
+    transform: translateY(-55%);
+  }
+  52% {
+    transform: translateY(-36%);
+  }
+  58% {
+    transform: translateY(-33%);
+  }
+  72% {
+    transform: translateY(-16%);
+  }
+  78% {
+    transform: translateY(-14%);
+  }
+  91% {
+    transform: translateY(-3%);
+  }
+  94% {
+    transform: translateY(-2%);
+  }
+  100% {
+    transform: translateY(0);
+  }
 }
 
 .booth-strip-image {
@@ -842,6 +953,11 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  transition: opacity 260ms var(--ease-editorial);
+}
+
+.booth-review-panel.is-printing {
+  opacity: 0.72;
 }
 
 .booth-review-head {
