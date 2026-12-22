@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  Clock,
   Copy,
   Download,
   FlipHorizontal2,
@@ -27,17 +28,76 @@ import {
   type BoothSignalingSnapshot,
 } from '../utils/boothSignaling';
 import {
+  FRAME_STYLE_LIST,
+  FRAME_STYLES,
   captureFrameFromVideo,
-  composeFourCutStrip,
+  composePhotoSheet,
   downloadStripPng,
   renderStudioPortraitPlaceholder,
   type CapturedCut,
   type ComposedStripResult,
+  type FrameStyleId,
   type FramingLayout,
 } from '../utils/stripCompositor';
 import './PhotoboothPage.css';
 
 type BoothStep = 'connect' | 'viewfinder' | 'strip';
+type CountdownSeconds = 3 | 5 | 10;
+
+interface StoredBoothSession {
+  roomCode: string;
+  role: 'host' | 'guest';
+  mode: BoothMode;
+}
+
+const TIMER_OPTIONS: readonly CountdownSeconds[] = [3, 5, 10];
+const ACTIVE_ROOM_STORAGE_KEY = 'year4:booth-active-room';
+
+function isValidFrameStyle(value: unknown): value is FrameStyleId {
+  return value === 'strip-4' || value === 'landscape-4' || value === 'grid-6' || value === 'grid-8';
+}
+
+function isValidTimerSeconds(value: unknown): value is CountdownSeconds {
+  return value === 3 || value === 5 || value === 10;
+}
+
+function saveActiveRoomSession(session: StoredBoothSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
+function loadActiveRoomSession(): StoredBoothSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredBoothSession>;
+    const code = normalizeRoomCode(parsed.roomCode);
+    if (
+      code.length >= 4 &&
+      (parsed.role === 'host' || parsed.role === 'guest') &&
+      (parsed.mode === 'realtime' || parsed.mode === 'async')
+    ) {
+      return { roomCode: code, role: parsed.role, mode: parsed.mode };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function clearActiveRoomSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
 
 function isLikelyInAppWebView(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -76,18 +136,29 @@ const INITIAL_SIGNALING: BoothSignalingSnapshot = {
 
 export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPageProps) {
   const prefilledCode = useMemo(() => normalizeRoomCode(initialRoomCode), [initialRoomCode]);
+  const [restorableSession, setRestorableSession] = useState<StoredBoothSession | null>(() =>
+    prefilledCode ? null : loadActiveRoomSession()
+  );
 
   const [step, setStep] = useState<BoothStep>('connect');
-  const [boothMode, setBoothMode] = useState<BoothMode>('realtime');
+  const [boothMode, setBoothMode] = useState<BoothMode>(() =>
+    !prefilledCode && restorableSession ? restorableSession.mode : 'realtime'
+  );
   const [sessionKind, setSessionKind] = useState<BoothSessionKind>('realtime');
-  const [roomInput, setRoomInput] = useState<string>(prefilledCode);
+  const [roomInput, setRoomInput] = useState<string>(() =>
+    prefilledCode || restorableSession?.roomCode || ''
+  );
   const [framingLayout, setFramingLayout] = useState<FramingLayout>('split');
+  const [frameStyle, setFrameStyle] = useState<FrameStyleId>('strip-4');
+  const [timerSeconds, setTimerSeconds] = useState<CountdownSeconds>(3);
   const [isMirrored, setIsMirrored] = useState<boolean>(true);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [confirmingLeave, setConfirmingLeave] = useState<boolean>(false);
 
   const [signaling, setSignaling] = useState<BoothSignalingSnapshot>(INITIAL_SIGNALING);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [remotePreviewUrl, setRemotePreviewUrl] = useState<string | null>(null);
   const [cameraHint, setCameraHint] = useState<string | null>(null);
   const [isRequestingCamera, setIsRequestingCamera] = useState<boolean>(false);
 
@@ -95,14 +166,14 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   const [asyncPartnerFrames, setAsyncPartnerFrames] = useState<string[]>([]);
   const [asyncSavedForPartner, setAsyncSavedForPartner] = useState<boolean>(false);
 
-  // 4-Cut Countdown & Shutter state
+  // Countdown & Shutter state
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
   const [countdownNum, setCountdownNum] = useState<number | null>(null);
   const [currentCutIndex, setCurrentCutIndex] = useState<number>(0);
   const [shutterFlash, setShutterFlash] = useState<boolean>(false);
   const [isComposing, setIsComposing] = useState<boolean>(false);
 
-  // Final Composed 4-Cut Strip
+  // Final Composed Archival Photo Sheet
   const [composedStrip, setComposedStrip] = useState<ComposedStripResult | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -118,6 +189,10 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   // Refs synced with latest state for async capture callbacks
   const framingLayoutRef = useRef(framingLayout);
   framingLayoutRef.current = framingLayout;
+  const frameStyleRef = useRef(frameStyle);
+  frameStyleRef.current = frameStyle;
+  const timerSecondsRef = useRef(timerSeconds);
+  timerSecondsRef.current = timerSeconds;
   const isMirroredRef = useRef(isMirrored);
   isMirroredRef.current = isMirrored;
   const sessionKindRef = useRef(sessionKind);
@@ -126,6 +201,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
   signalingRef.current = signaling;
   const asyncPartnerFramesRef = useRef(asyncPartnerFrames);
   asyncPartnerFramesRef.current = asyncPartnerFrames;
+  const remotePreviewUrlRef = useRef(remotePreviewUrl);
+  remotePreviewUrlRef.current = remotePreviewUrl;
 
   const studioSelfPreview = useMemo(
     () =>
@@ -215,6 +292,59 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     }
   }, [remoteStream, step, framingLayout]);
 
+  // Clear DataChannel preview fallback once WebRTC stream arrives or partner disconnects
+  useEffect(() => {
+    if (remoteStream || !signaling.partnerConnected) {
+      setRemotePreviewUrl(null);
+    }
+  }, [remoteStream, signaling.partnerConnected]);
+
+  // DataChannel live preview fallback (~5 fps 320x240 JPEG) when partner WebRTC stream is absent
+  useEffect(() => {
+    const shouldRelay =
+      step === 'viewfinder' &&
+      sessionKind === 'realtime' &&
+      signaling.partnerConnected &&
+      !remoteStream &&
+      Boolean(localStream);
+    if (!shouldRelay) return;
+
+    const sendPreview = () => {
+      const videoEl = localVideoRef.current;
+      if (!videoEl) return;
+      const dataUrl = captureFrameFromVideo(videoEl, {
+        mirror: isMirroredRef.current,
+        targetWidth: 320,
+        targetHeight: 240,
+        quality: 0.55,
+      });
+      if (dataUrl) {
+        controllerRef.current?.send({ type: 'preview-frame', dataUrl });
+      }
+    };
+
+    sendPreview();
+    const intervalId = window.setInterval(sendPreview, 200);
+    return () => window.clearInterval(intervalId);
+  }, [localStream, remoteStream, sessionKind, signaling.partnerConnected, step]);
+
+  // Warn before accidental browser close/refresh during an active room or capture
+  useEffect(() => {
+    const shouldWarn =
+      step !== 'connect' &&
+      (isCapturing ||
+        (sessionKind !== 'solo' &&
+          (signaling.partnerConnected || signaling.status === 'waiting')));
+    if (!shouldWarn) return;
+
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isCapturing, sessionKind, signaling.partnerConnected, signaling.status, step]);
+
   const waitForRemoteCut = useCallback(
     (seq: number, cutIndex: number, timeoutMs: number): Promise<string | null> => {
       const key = `${seq}:${cutIndex}`;
@@ -239,12 +369,23 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     []
   );
 
-  const runFourCutSequence = useCallback(
-    async (opts: { seq: number; isRemoteInitiated: boolean; layoutOverride?: FramingLayout }) => {
+  const runCaptureSequence = useCallback(
+    async (opts: {
+      seq: number;
+      isRemoteInitiated: boolean;
+      layoutOverride?: FramingLayout;
+      frameStyleOverride?: FrameStyleId;
+      countdownOverride?: CountdownSeconds;
+    }) => {
       if (isCapturing) return;
       clearCaptureTimers();
+      setConfirmingLeave(false);
 
       const activeLayout = opts.layoutOverride ?? framingLayoutRef.current;
+      const activeFrameStyle = opts.frameStyleOverride ?? frameStyleRef.current;
+      const activeCountdown = opts.countdownOverride ?? timerSecondsRef.current;
+      const frameMeta = FRAME_STYLES[activeFrameStyle];
+      const cutCount = frameMeta.cutCount;
       const activeKind = sessionKindRef.current;
       const currentSignaling = signalingRef.current;
       const seq = opts.seq;
@@ -253,19 +394,18 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         controllerRef.current?.send({
           type: 'shutter-start',
           sessionSeq: seq,
-          countdownSeconds: 3,
+          countdownSeconds: activeCountdown,
           layout: activeLayout,
-          cutCount: 4,
+          cutCount,
+          frameStyle: activeFrameStyle,
         });
       }
 
       setIsCapturing(true);
       setAsyncSavedForPartner(false);
-      onAnnounce?.('Starting 4-cut photobooth countdown.');
-
-      const reducedMotion =
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-      const stepMs = reducedMotion ? 280 : 760;
+      onAnnounce?.(
+        `Starting ${cutCount}-cut photobooth countdown (${activeCountdown} second timer).`
+      );
 
       const localFrames: string[] = [];
 
@@ -275,12 +415,16 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           captureTimersRef.current.push(id);
         });
 
-      for (let cutIdx = 0; cutIdx < 4; cutIdx++) {
+      for (let cutIdx = 0; cutIdx < cutCount; cutIdx++) {
         setCurrentCutIndex(cutIdx);
+        const cutStart = performance.now();
 
-        for (let count = 3; count >= 1; count--) {
+        for (let stepIdx = 0; stepIdx < activeCountdown; stepIdx++) {
+          const count = activeCountdown - stepIdx;
           setCountdownNum(count);
-          await delay(stepMs);
+          const targetTime = cutStart + (stepIdx + 1) * 1000;
+          const remainingMs = Math.max(0, targetTime - performance.now());
+          await delay(remainingMs);
         }
 
         setCountdownNum(null);
@@ -309,8 +453,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
         await delay(160);
         setShutterFlash(false);
 
-        if (cutIdx < 3) {
-          await delay(reducedMotion ? 160 : 420);
+        if (cutIdx < cutCount - 1) {
+          await delay(420);
         }
       }
 
@@ -335,7 +479,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           setAsyncSavedForPartner(true);
         }
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < cutCount; i++) {
           let partnerFrame: string | null = null;
 
           if (activeKind === 'realtime' && currentSignaling.partnerConnected) {
@@ -343,8 +487,11 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             if (!partnerFrame && remoteVideoRef.current) {
               partnerFrame = captureFrameFromVideo(remoteVideoRef.current, { mirror: false });
             }
+            if (!partnerFrame && remotePreviewUrlRef.current) {
+              partnerFrame = remotePreviewUrlRef.current;
+            }
           } else if (activeKind === 'async' && existingAsyncFrames.length > 0) {
-            partnerFrame = existingAsyncFrames[i] ?? existingAsyncFrames[0] ?? null;
+            partnerFrame = existingAsyncFrames[i % existingAsyncFrames.length] ?? null;
           }
 
           if (!partnerFrame) {
@@ -378,15 +525,16 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             ? `ROOM ${currentSignaling.roomCode}`
             : 'STUDIO EDITION';
 
-        const result = await composeFourCutStrip({
+        const result = await composePhotoSheet({
           cuts,
+          frameStyle: activeFrameStyle,
           subtitle,
           roomStamp,
         });
 
         setComposedStrip(result);
         setStep('strip');
-        onAnnounce?.('Your 4-cut keepsake photo strip is ready.');
+        onAnnounce?.(`Your ${cutCount}-cut ${frameMeta.label.toLowerCase()} is ready.`);
       } finally {
         setIsCapturing(false);
         setIsComposing(false);
@@ -397,8 +545,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     [clearCaptureTimers, isCapturing, onAnnounce, waitForRemoteCut]
   );
 
-  const runFourCutRef = useRef(runFourCutSequence);
-  runFourCutRef.current = runFourCutSequence;
+  const runCaptureRef = useRef(runCaptureSequence);
+  runCaptureRef.current = runCaptureSequence;
 
   const createSignalingController = useCallback(() => {
     return new BoothSignalingController({
@@ -411,10 +559,20 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
       onMessage: (msg: BoothSignalMessage) => {
         if (msg.type === 'shutter-start') {
           setFramingLayout(msg.layout);
-          void runFourCutRef.current({
+          if (isValidFrameStyle(msg.frameStyle)) {
+            setFrameStyle(msg.frameStyle);
+          }
+          if (isValidTimerSeconds(msg.countdownSeconds)) {
+            setTimerSeconds(msg.countdownSeconds);
+          }
+          void runCaptureRef.current({
             seq: msg.sessionSeq,
             isRemoteInitiated: true,
             layoutOverride: msg.layout,
+            frameStyleOverride: isValidFrameStyle(msg.frameStyle) ? msg.frameStyle : undefined,
+            countdownOverride: isValidTimerSeconds(msg.countdownSeconds)
+              ? msg.countdownSeconds
+              : undefined,
           });
         } else if (msg.type === 'cut-frame') {
           const key = `${msg.sessionSeq}:${msg.cutIndex}`;
@@ -425,6 +583,14 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
           }
         } else if (msg.type === 'layout-sync') {
           setFramingLayout(msg.layout);
+          if (isValidFrameStyle(msg.frameStyle)) {
+            setFrameStyle(msg.frameStyle);
+          }
+          if (isValidTimerSeconds(msg.countdownSeconds)) {
+            setTimerSeconds(msg.countdownSeconds);
+          }
+        } else if (msg.type === 'preview-frame') {
+          setRemotePreviewUrl(msg.dataUrl);
         } else if (msg.type === 'async-deck') {
           setAsyncPartnerFrames(msg.frames);
           onAnnounce?.('Received Aliah’s async frames as ghost overlay.');
@@ -435,6 +601,14 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
             if (saved && saved.length > 0) {
               controllerRef.current?.send({ type: 'async-deck', frames: saved });
             }
+          }
+          if (signalingRef.current.role === 'host') {
+            controllerRef.current?.send({
+              type: 'layout-sync',
+              layout: framingLayoutRef.current,
+              frameStyle: frameStyleRef.current,
+              countdownSeconds: timerSecondsRef.current,
+            });
           }
         }
       },
@@ -469,6 +643,9 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     setSessionKind(boothMode);
     setAsyncPartnerFrames([]);
     setAsyncSavedForPartner(false);
+    setConfirmingLeave(false);
+    setRestorableSession(null);
+    saveActiveRoomSession({ roomCode: code, role: 'host', mode: boothMode });
     setStep('viewfinder');
     onAnnounce?.(`Creating room ${code}. Opening viewfinder.`);
 
@@ -487,6 +664,9 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     audioEngine.playMechanicalClick(1.0);
     setSessionKind(boothMode);
     setAsyncSavedForPartner(false);
+    setConfirmingLeave(false);
+    setRestorableSession(null);
+    saveActiveRoomSession({ roomCode: cleaned, role: 'guest', mode: boothMode });
 
     if (boothMode === 'async') {
       const localDeck = loadAsyncDeck(cleaned);
@@ -502,11 +682,44 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     await controllerRef.current?.joinRoom(cleaned, boothMode, stream);
   };
 
+  const handleRestoreRoom = async () => {
+    if (!restorableSession) return;
+    audioEngine.playMechanicalClick(1.0);
+    const { roomCode, role, mode } = restorableSession;
+    setBoothMode(mode);
+    setSessionKind(mode);
+    setRoomInput(roomCode);
+    setAsyncSavedForPartner(false);
+    setConfirmingLeave(false);
+    setRestorableSession(null);
+    saveActiveRoomSession({ roomCode, role, mode });
+
+    if (mode === 'async') {
+      const localDeck = loadAsyncDeck(roomCode);
+      if (localDeck && localDeck.length > 0) {
+        setAsyncPartnerFrames(localDeck);
+      }
+    } else {
+      setAsyncPartnerFrames([]);
+    }
+
+    setStep('viewfinder');
+    onAnnounce?.(`Restoring room ${roomCode}. Opening viewfinder.`);
+
+    const stream = await requestCamera();
+    if (role === 'host') {
+      await controllerRef.current?.createRoom(roomCode, mode, stream);
+    } else {
+      await controllerRef.current?.joinRoom(roomCode, mode, stream);
+    }
+  };
+
   const handleStartSoloStudio = async () => {
     audioEngine.playMechanicalClick(1.0);
     setSessionKind('solo');
     setAsyncPartnerFrames([]);
     setAsyncSavedForPartner(false);
+    setConfirmingLeave(false);
     controllerRef.current?.startSoloPreview();
     setStep('viewfinder');
     onAnnounce?.('Solo Studio Preview open.');
@@ -532,25 +745,62 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     audioEngine.playMechanicalClick(0.95);
     setFramingLayout(next);
     if (sessionKind === 'realtime' && signaling.partnerConnected) {
-      controllerRef.current?.send({ type: 'layout-sync', layout: next });
+      controllerRef.current?.send({
+        type: 'layout-sync',
+        layout: next,
+        frameStyle,
+        countdownSeconds: timerSeconds,
+      });
+    }
+  };
+
+  const handleSelectFrameStyle = (nextStyle: FrameStyleId) => {
+    if (isCapturing) return;
+    audioEngine.playMechanicalClick(0.95);
+    setFrameStyle(nextStyle);
+    if (sessionKind === 'realtime' && signaling.partnerConnected) {
+      controllerRef.current?.send({
+        type: 'layout-sync',
+        layout: framingLayout,
+        frameStyle: nextStyle,
+        countdownSeconds: timerSeconds,
+      });
+    }
+  };
+
+  const handleSelectTimer = (nextTimer: CountdownSeconds) => {
+    if (isCapturing) return;
+    audioEngine.playMechanicalClick(0.95);
+    setTimerSeconds(nextTimer);
+    if (sessionKind === 'realtime' && signaling.partnerConnected) {
+      controllerRef.current?.send({
+        type: 'layout-sync',
+        layout: framingLayout,
+        frameStyle,
+        countdownSeconds: nextTimer,
+      });
     }
   };
 
   const handleTriggerCapture = () => {
     if (isCapturing) return;
     const nextSeq = ++sessionSeqRef.current;
-    void runFourCutSequence({ seq: nextSeq, isRemoteInitiated: false });
+    void runCaptureSequence({ seq: nextSeq, isRemoteInitiated: false });
   };
 
   const handleTakeAnother = () => {
     audioEngine.playMechanicalClick(0.95);
+    setConfirmingLeave(false);
     setStep('viewfinder');
     setCurrentCutIndex(0);
-    onAnnounce?.('Ready for another 4-cut capture.');
+    onAnnounce?.(`Ready for another ${FRAME_STYLES[frameStyle].cutCount}-cut capture.`);
   };
 
   const handleBackToConnect = () => {
     clearCaptureTimers();
+    clearActiveRoomSession();
+    setConfirmingLeave(false);
+    setRestorableSession(null);
     setIsCapturing(false);
     setCountdownNum(null);
     setShutterFlash(false);
@@ -564,16 +814,27 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
     controllerRef.current = fresh;
     setSignaling(fresh.getSnapshot());
     setRemoteStream(null);
+    setRemotePreviewUrl(null);
     setCameraHint(null);
     setStep('connect');
     onAnnounce?.('Returned to photobooth connection screen.');
+  };
+
+  const handleRequestLeave = () => {
+    if (isCapturing) return;
+    if (sessionKind !== 'solo' && (signaling.partnerConnected || signaling.status === 'waiting')) {
+      audioEngine.playMechanicalClick(0.9);
+      setConfirmingLeave(true);
+      return;
+    }
+    handleBackToConnect();
   };
 
   const handleDownloadStrip = () => {
     if (!composedStrip) return;
     audioEngine.playMechanicalClick(1.05);
     downloadStripPng(composedStrip.dataUrl, composedStrip.fileName);
-    onAnnounce?.('4-cut keepsake strip PNG downloaded.');
+    onAnnounce?.(`${FRAME_STYLES[composedStrip.frameStyle].label} PNG downloaded.`);
   };
 
   const handleStripPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -595,8 +856,25 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
 
   const activeGhostFrame =
     sessionKind === 'async' && asyncPartnerFrames.length > 0
-      ? asyncPartnerFrames[currentCutIndex] ?? asyncPartnerFrames[0]
+      ? asyncPartnerFrames[currentCutIndex % asyncPartnerFrames.length] ?? asyncPartnerFrames[0]
       : null;
+
+  const activeFrameMeta = FRAME_STYLES[frameStyle];
+  const hasRelayPreview = Boolean(
+    !remoteStream &&
+      remotePreviewUrl &&
+      sessionKind === 'realtime' &&
+      signaling.partnerConnected
+  );
+  const partnerBadgeLabel = remoteStream
+    ? 'Aliah · Live Video'
+    : hasRelayPreview
+      ? 'Aliah · Live Relay'
+      : activeGhostFrame
+        ? 'Aliah · Ghost'
+        : sessionKind === 'solo'
+          ? 'Aliah · Studio'
+          : 'Aliah · Waiting';
 
   return (
     <section className="journal-page-frame booth-page" aria-label="Page 4: LDR Couple Photobooth">
@@ -637,6 +915,27 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                 <p className="booth-invite-note" role="status">
                   Invite room <strong>{prefilledCode}</strong> detected &mdash; tap Join to enter Aliah&apos;s booth.
                 </p>
+              )}
+
+              {!prefilledCode && restorableSession && (
+                <div className="booth-restore-banner paper-surface" role="status">
+                  <div className="booth-restore-banner__copy">
+                    <span className="booth-restore-banner__kicker">Active session paused</span>
+                    <span className="booth-restore-banner__detail">
+                      Room <strong>{restorableSession.roomCode}</strong> &middot;{' '}
+                      {restorableSession.role === 'host' ? 'Host' : 'Guest'} &middot;{' '}
+                      {restorableSession.mode === 'async' ? 'Turn-Based' : 'Synced'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="journal-btn"
+                    onClick={() => void handleRestoreRoom()}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    Restore Room {restorableSession.roomCode}
+                  </button>
+                </div>
               )}
 
               <div className="booth-connect-actions">
@@ -743,7 +1042,7 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                     />
                   )}
 
-                  {/* In Overlay mode, layer partner live stream or ghost frame inside the unified frame */}
+                  {/* In Overlay mode, layer partner live stream, DataChannel relay, or ghost frame */}
                   {framingLayout === 'overlay' && (
                     <div className="booth-overlay-layer" aria-hidden="true">
                       {remoteStream ? (
@@ -753,6 +1052,15 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                           autoPlay
                           playsInline
                           muted
+                          onLoadedMetadata={(e) => {
+                            void e.currentTarget.play().catch(() => undefined);
+                          }}
+                        />
+                      ) : hasRelayPreview && remotePreviewUrl ? (
+                        <img
+                          src={remotePreviewUrl}
+                          alt=""
+                          className="booth-studio-img booth-video--ghost"
                         />
                       ) : activeGhostFrame ? (
                         <img
@@ -760,13 +1068,13 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                           alt=""
                           className="booth-studio-img booth-video--ghost"
                         />
-                      ) : (
+                      ) : sessionKind === 'solo' ? (
                         <img
                           src={studioPartnerPreview}
                           alt=""
                           className="booth-studio-img booth-video--ghost"
                         />
-                      )}
+                      ) : null}
                     </div>
                   )}
 
@@ -785,6 +1093,15 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                         autoPlay
                         playsInline
                         muted
+                        onLoadedMetadata={(e) => {
+                          void e.currentTarget.play().catch(() => undefined);
+                        }}
+                      />
+                    ) : hasRelayPreview && remotePreviewUrl ? (
+                      <img
+                        src={remotePreviewUrl}
+                        alt="Aliah — live preview relay"
+                        className="booth-studio-img"
                       />
                     ) : activeGhostFrame ? (
                       <img
@@ -808,34 +1125,28 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                         </p>
                         <p className="booth-waiting-sub">
                           {sessionKind === 'async'
-                            ? 'Snap 4 frames first, or share your invite link for Part B.'
+                            ? `Snap ${activeFrameMeta.cutCount} frames first, or share your invite link for Part B.`
                             : 'Share your invite link or capture a solo preview anytime.'}
                         </p>
                       </div>
                     )}
 
-                    <span className="booth-frame-tag">
-                      {remoteStream
-                        ? 'Aliah · Live'
-                        : activeGhostFrame
-                          ? 'Aliah · Ghost'
-                          : sessionKind === 'solo'
-                            ? 'Aliah · Studio'
-                            : 'Aliah · Waiting'}
-                    </span>
+                    <span className="booth-frame-tag">{partnerBadgeLabel}</span>
                   </div>
                 )}
 
                 {/* Shutter Flash Veil */}
                 {shutterFlash && <div className="booth-shutter-flash" aria-hidden="true" />}
 
-                {/* Synced 3-2-1 Countdown Veil */}
+                {/* Synced Real-Time Countdown Veil */}
                 {(countdownNum !== null || isComposing) && (
                   <div className="booth-countdown-veil" aria-live="assertive">
                     <span className="editorial-kicker">
                       {isComposing
-                        ? 'Developing archival strip…'
-                        : `Cut 0${currentCutIndex + 1} of 04 · ${
+                        ? 'Developing archival print…'
+                        : `Cut ${String(currentCutIndex + 1).padStart(2, '0')} of ${String(
+                            activeFrameMeta.cutCount
+                          ).padStart(2, '0')} · ${
                             sessionKind === 'realtime' && signaling.partnerConnected
                               ? 'Synced Shutter'
                               : sessionKind === 'async'
@@ -865,62 +1176,122 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                 </div>
               )}
 
-              <div className="booth-toolbar">
-                <div className="editorial-tabs" role="group" aria-label="Framing layout">
-                  <button
-                    type="button"
-                    className="editorial-tab"
-                    aria-pressed={framingLayout === 'split'}
-                    disabled={isCapturing}
-                    onClick={() => handleToggleLayout('split')}
-                  >
-                    <SplitSquareHorizontal size={14} aria-hidden="true" />
-                    Split
-                  </button>
-                  <button
-                    type="button"
-                    className="editorial-tab"
-                    aria-pressed={framingLayout === 'overlay'}
-                    disabled={isCapturing}
-                    onClick={() => handleToggleLayout('overlay')}
-                  >
-                    <Layers size={14} aria-hidden="true" />
-                    Overlay
-                  </button>
+              <div className="booth-controls-stack">
+                {/* Frame Style Selector */}
+                <div className="booth-frame-styles" role="group" aria-label="Archival frame style">
+                  {FRAME_STYLE_LIST.map((style) => (
+                    <button
+                      key={style.id}
+                      type="button"
+                      className={`booth-style-chip ${frameStyle === style.id ? 'is-active' : ''}`}
+                      aria-pressed={frameStyle === style.id}
+                      disabled={isCapturing}
+                      onClick={() => handleSelectFrameStyle(style.id)}
+                      title={style.description}
+                    >
+                      <span className="booth-style-chip__name">{style.label}</span>
+                      <span className="booth-style-chip__meta">{style.description}</span>
+                    </button>
+                  ))}
                 </div>
 
-                <button
-                  type="button"
-                  className="journal-btn journal-btn--ghost"
-                  aria-pressed={isMirrored}
-                  disabled={isCapturing}
-                  onClick={() => {
-                    audioEngine.playMechanicalClick(0.9);
-                    setIsMirrored((m) => !m);
-                  }}
-                >
-                  <FlipHorizontal2 size={15} aria-hidden="true" />
-                  Mirror: {isMirrored ? 'On' : 'Off'}
-                </button>
+                <div className="booth-toolbar">
+                  <div className="editorial-tabs" role="group" aria-label="Framing layout">
+                    <button
+                      type="button"
+                      className="editorial-tab"
+                      aria-pressed={framingLayout === 'split'}
+                      disabled={isCapturing}
+                      onClick={() => handleToggleLayout('split')}
+                    >
+                      <SplitSquareHorizontal size={14} aria-hidden="true" />
+                      Split
+                    </button>
+                    <button
+                      type="button"
+                      className="editorial-tab"
+                      aria-pressed={framingLayout === 'overlay'}
+                      disabled={isCapturing}
+                      onClick={() => handleToggleLayout('overlay')}
+                    >
+                      <Layers size={14} aria-hidden="true" />
+                      Overlay
+                    </button>
+                  </div>
 
-                <button
-                  type="button"
-                  className="journal-btn"
-                  disabled={isCapturing}
-                  onClick={handleTriggerCapture}
-                >
-                  <Camera size={15} aria-hidden="true" />
-                  {isCapturing ? 'Capturing…' : 'Capture 4-Cut'}
-                </button>
+                  <div className="editorial-tabs booth-timer-tabs" role="group" aria-label="Countdown timer">
+                    <span className="booth-timer-icon" aria-hidden="true">
+                      <Clock size={13} />
+                    </span>
+                    {TIMER_OPTIONS.map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        className="editorial-tab"
+                        aria-pressed={timerSeconds === sec}
+                        disabled={isCapturing}
+                        onClick={() => handleSelectTimer(sec)}
+                      >
+                        {sec}s
+                      </button>
+                    ))}
+                  </div>
 
-                <button
-                  type="button"
-                  className="journal-btn journal-btn--text"
-                  disabled={isCapturing}
-                  onClick={handleBackToConnect}
-                >
-                  Back
-                </button>
+                  <button
+                    type="button"
+                    className="journal-btn journal-btn--ghost"
+                    aria-pressed={isMirrored}
+                    disabled={isCapturing}
+                    onClick={() => {
+                      audioEngine.playMechanicalClick(0.9);
+                      setIsMirrored((m) => !m);
+                    }}
+                  >
+                    <FlipHorizontal2 size={15} aria-hidden="true" />
+                    Mirror: {isMirrored ? 'On' : 'Off'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="journal-btn"
+                    disabled={isCapturing}
+                    onClick={handleTriggerCapture}
+                  >
+                    <Camera size={15} aria-hidden="true" />
+                    {isCapturing ? 'Capturing…' : `Capture ${activeFrameMeta.cutCount}-Cut`}
+                  </button>
+
+                  {confirmingLeave ? (
+                    <div className="booth-leave-confirm" role="group" aria-label="Confirm leave room">
+                      <span className="booth-leave-confirm__label">Confirm Leave Room?</span>
+                      <button
+                        type="button"
+                        className="journal-btn journal-btn--ghost"
+                        disabled={isCapturing}
+                        onClick={() => setConfirmingLeave(false)}
+                      >
+                        Stay
+                      </button>
+                      <button
+                        type="button"
+                        className="journal-btn journal-btn--text booth-leave-confirm__leave"
+                        disabled={isCapturing}
+                        onClick={handleBackToConnect}
+                      >
+                        Leave
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="journal-btn journal-btn--text"
+                      disabled={isCapturing}
+                      onClick={handleRequestLeave}
+                    >
+                      Back
+                    </button>
+                  )}
+                </div>
               </div>
           </div>
         )}
@@ -950,8 +1321,8 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
               >
                 <img
                   src={composedStrip.dataUrl}
-                  alt="Year 4, Aliah and You — 4-cut keepsake photo strip"
-                  className="booth-strip-image"
+                  alt={`Year 4, Aliah and You — ${FRAME_STYLES[composedStrip.frameStyle].label}`}
+                  className={`booth-strip-image booth-strip-image--${composedStrip.frameStyle}`}
                 />
               </div>
 
@@ -968,13 +1339,33 @@ export function PhotoboothPage({ initialRoomCode, onAnnounce }: PhotoboothPagePr
                   <RotateCcw size={15} aria-hidden="true" />
                   Take Another
                 </button>
-                <button
-                  type="button"
-                  className="journal-btn journal-btn--text"
-                  onClick={handleBackToConnect}
-                >
-                  Back to Room
-                </button>
+                {confirmingLeave ? (
+                  <div className="booth-leave-confirm" role="group" aria-label="Confirm leave room">
+                    <span className="booth-leave-confirm__label">Confirm Leave Room?</span>
+                    <button
+                      type="button"
+                      className="journal-btn journal-btn--ghost"
+                      onClick={() => setConfirmingLeave(false)}
+                    >
+                      Stay
+                    </button>
+                    <button
+                      type="button"
+                      className="journal-btn journal-btn--text booth-leave-confirm__leave"
+                      onClick={handleBackToConnect}
+                    >
+                      Leave
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="journal-btn journal-btn--text"
+                    onClick={handleRequestLeave}
+                  >
+                    Back to Room
+                  </button>
+                )}
               </div>
           </div>
         )}

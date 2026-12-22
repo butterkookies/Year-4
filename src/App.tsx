@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AfternoonWindowLight } from './components/AfternoonWindowLight';
+import { SunlitDustParticles } from './components/SunlitDustParticles';
 import { SectionRail } from './components/SectionRail';
 import { PAGE_META, type PageId } from './types/journal';
 
@@ -109,7 +109,7 @@ export function App() {
         {announcement}
       </div>
 
-      <AfternoonWindowLight />
+      <SunlitDustParticles />
       <SectionRail
         currentPage={currentPage}
         onNavigate={goToPage}

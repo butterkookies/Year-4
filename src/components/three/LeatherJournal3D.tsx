@@ -532,8 +532,6 @@ function createArticulatedSpine(material: THREE.Material): ArticulatedSpineMesh 
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
 
   const profileX = new Float32Array(ringPts);
   const profileZ = new Float32Array(ringPts);
@@ -942,10 +940,7 @@ export function LeatherJournal3D({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.enabled = false;
     renderer.setClearColor(0x000000, 0);
     renderer.domElement.className = 'leather-journal-canvas';
     renderer.domElement.style.touchAction = 'none';
@@ -968,17 +963,7 @@ export function LeatherJournal3D({
     const keyLight = new THREE.DirectionalLight(0xffe9c7, 1.72);
     keyLight.position.set(-2.9, 2.3, 4.7);
     keyLight.target.position.set(0, 0, 0);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.radius = 3.5;
-    keyLight.shadow.bias = -0.0003;
-    keyLight.shadow.normalBias = 0.015;
-    keyLight.shadow.camera.left = -3.2;
-    keyLight.shadow.camera.right = 3.2;
-    keyLight.shadow.camera.top = 2.6;
-    keyLight.shadow.camera.bottom = -2.6;
-    keyLight.shadow.camera.near = 0.4;
-    keyLight.shadow.camera.far = 14;
+    keyLight.castShadow = false;
     scene.add(keyLight);
     scene.add(keyLight.target);
 
@@ -1014,14 +999,6 @@ export function LeatherJournal3D({
     bookGroup.position.set(-COVER_W * 0.5, 0, 0);
     scene.add(bookGroup);
 
-    // Transparent ShadowMaterial desk plane beneath the book
-    const deskShadowGeo = new THREE.PlaneGeometry(14, 10);
-    const deskShadowMat = new THREE.ShadowMaterial({ opacity: 0.24, color: 0x2b1d12 });
-    const deskShadowPlane = new THREE.Mesh(deskShadowGeo, deskShadowMat);
-    deskShadowPlane.position.z = -0.002;
-    deskShadowPlane.receiveShadow = true;
-    scene.add(deskShadowPlane);
-
     // Front & Back Hardcover Boards
     const frontCoverGeo = buildCoverBoardGeometry(true);
     const frontCoverMatList = [
@@ -1030,8 +1007,6 @@ export function LeatherJournal3D({
       leatherMaterials.coverEdge,
     ];
     const frontCoverMesh = new THREE.Mesh(frontCoverGeo, frontCoverMatList);
-    frontCoverMesh.castShadow = true;
-    frontCoverMesh.receiveShadow = true;
 
     const frontCoverPivot = new THREE.Group();
     frontCoverPivot.position.set(0, 0, COVER_THICKNESS + totalStackThickness);
@@ -1045,8 +1020,6 @@ export function LeatherJournal3D({
       leatherMaterials.coverEdge,
     ];
     const backCoverMesh = new THREE.Mesh(backCoverGeo, backCoverMatList);
-    backCoverMesh.castShadow = true;
-    backCoverMesh.receiveShadow = true;
 
     const backCoverPivot = new THREE.Group();
     backCoverPivot.position.set(0, 0, 0);
@@ -1069,8 +1042,6 @@ export function LeatherJournal3D({
       leatherMaterials.pageBlockEdge,
     ]);
     leftStackMesh.position.z = COVER_THICKNESS;
-    leftStackMesh.castShadow = true;
-    leftStackMesh.receiveShadow = true;
     leftStackMesh.visible = false;
     bookGroup.add(leftStackMesh);
 
@@ -1080,8 +1051,6 @@ export function LeatherJournal3D({
       leatherMaterials.pageBlockEdge,
     ]);
     rightStackMesh.position.z = COVER_THICKNESS;
-    rightStackMesh.castShadow = true;
-    rightStackMesh.receiveShadow = true;
     bookGroup.add(rightStackMesh);
 
     // Resting Left & Right Curved Top-of-Stack Sheets (matching matte cotton paper material)
@@ -1095,22 +1064,17 @@ export function LeatherJournal3D({
         roughness: 0.94,
         metalness: 0.0,
         side,
-        shadowSide: side === THREE.FrontSide ? THREE.DoubleSide : undefined,
       });
 
     const leftRestingGrid = createRoundedPageGrid('left', SEG_X, SEG_Y);
     const leftRestingMat = makePaperMaterial(THREE.FrontSide);
     const leftRestingMesh = new THREE.Mesh(leftRestingGrid.geometry, leftRestingMat);
-    leftRestingMesh.castShadow = true;
-    leftRestingMesh.receiveShadow = true;
     leftRestingMesh.visible = false;
     bookGroup.add(leftRestingMesh);
 
     const rightRestingGrid = createRoundedPageGrid('right', SEG_X, SEG_Y);
     const rightRestingMat = makePaperMaterial(THREE.FrontSide);
     const rightRestingMesh = new THREE.Mesh(rightRestingGrid.geometry, rightRestingMat);
-    rightRestingMesh.castShadow = true;
-    rightRestingMesh.receiveShadow = true;
     bookGroup.add(rightRestingMesh);
 
     // 3-Slot Pool of Center-Anchored Deformable Turning Sheets
@@ -1120,12 +1084,8 @@ export function LeatherJournal3D({
       const frontMat = makePaperMaterial(THREE.FrontSide);
       const backMat = makePaperMaterial(THREE.BackSide);
       const frontMesh = new THREE.Mesh(grid.geometry, frontMat);
-      frontMesh.castShadow = true;
-      frontMesh.receiveShadow = true;
       frontMesh.visible = false;
       const backMesh = new THREE.Mesh(grid.geometry, backMat);
-      backMesh.castShadow = false;
-      backMesh.receiveShadow = true;
       backMesh.visible = false;
 
       bookGroup.add(frontMesh);
@@ -1156,13 +1116,9 @@ export function LeatherJournal3D({
         const frontMat = makePaperMaterial(THREE.FrontSide);
         const backMat = makePaperMaterial(THREE.BackSide);
         const frontMesh = new THREE.Mesh(grid.geometry, frontMat);
-        frontMesh.castShadow = true;
-        frontMesh.receiveShadow = true;
         frontMesh.visible = false;
         frontMesh.userData.fanSheetIndex = s;
         const backMesh = new THREE.Mesh(grid.geometry, backMat);
-        backMesh.castShadow = false;
-        backMesh.receiveShadow = true;
         backMesh.visible = false;
         backMesh.userData.fanSheetIndex = s;
 
@@ -1224,27 +1180,19 @@ export function LeatherJournal3D({
         root.visible = false;
 
         const paperclipMesh = new THREE.Mesh(paperclipGeo, finishMats.silver);
-        paperclipMesh.castShadow = true;
-        paperclipMesh.receiveShadow = true;
         paperclipMesh.visible = false;
 
         const binderGroup = new THREE.Group();
         binderGroup.visible = false;
         const binderBodyMesh = new THREE.Mesh(binderBodyGeo, finishMats['matte-black']);
-        binderBodyMesh.castShadow = true;
-        binderBodyMesh.receiveShadow = true;
         const binderHandleAMesh = new THREE.Mesh(binderHandleGeo, finishMats.silver);
         binderHandleAMesh.position.set(0, 0.012, 0.008);
-        binderHandleAMesh.castShadow = true;
         const binderHandleBMesh = new THREE.Mesh(binderHandleGeo, finishMats.silver);
         binderHandleBMesh.position.set(0, 0.012, -0.006);
         binderHandleBMesh.rotation.x = Math.PI * 0.12;
-        binderHandleBMesh.castShadow = true;
         binderGroup.add(binderBodyMesh, binderHandleAMesh, binderHandleBMesh);
 
         const polaroidMesh = new THREE.Mesh(polaroidFrameGeo, polaroidCardMat);
-        polaroidMesh.castShadow = true;
-        polaroidMesh.receiveShadow = true;
         polaroidMesh.visible = false;
 
         root.add(paperclipMesh, binderGroup, polaroidMesh);
@@ -1345,7 +1293,6 @@ export function LeatherJournal3D({
     let rafId: number | null = null;
     let lastFrameTime = performance.now();
     let isDirty = false;
-    let needsShadowUpdate = true;
     let isPageHidden = document.hidden;
     let wasTurningState = false;
 
@@ -1356,15 +1303,6 @@ export function LeatherJournal3D({
     let prevCamFanAmount = -1;
     let prevCamW = -1;
     let prevCamH = -1;
-    let prevShadowFrontOpen = -1;
-    let prevShadowBackClose = -1;
-    let prevShadowFanAmount = -1;
-    let prevShadowOrbitYaw = 0;
-    let prevShadowOrbitPitch = 0;
-    let prevShadowHoveredFan = -1;
-    let prevShadowLeftCount = -1;
-    let prevShadowRightCount = -1;
-    let prevShadowActiveCount = 0;
 
     const activeSheetsScratch: number[] = [];
     const curveXScratch = new Float32Array(SEG_X + 1);
@@ -1686,7 +1624,6 @@ export function LeatherJournal3D({
       setTotalSteps(activeMaxStep + 1);
       syncTargetsFromBookStep(clampedStep, 0.28);
       emitActiveSpread();
-      needsShadowUpdate = true;
       wakeLoop();
     };
 
@@ -1743,7 +1680,6 @@ export function LeatherJournal3D({
         for (const slot of fanPool) {
           slot.texturesBound = false;
         }
-        needsShadowUpdate = true;
         wakeLoop();
       },
     };
@@ -1964,7 +1900,6 @@ export function LeatherJournal3D({
         if (rightHwPage > 0) {
           placeFaceHardware(rightAtts, 'right', rightRestingMesh.position.z);
         }
-        needsShadowUpdate = true;
       }
 
       // 4. Update 3-slot deformable turning sheets
@@ -2077,36 +2012,11 @@ export function LeatherJournal3D({
           const py = pluck * 0.02 * fanW;
           slot.frontMesh.position.set(px, py, pz);
           slot.backMesh.position.set(px, py, pz);
-          needsShadowUpdate = true;
         }
 
         slot.frontMesh.visible = true;
         slot.backMesh.visible = true;
       }
-
-      if (
-        frontOpen.value !== prevShadowFrontOpen ||
-        backClose.value !== prevShadowBackClose ||
-        fanAmount.value !== prevShadowFanAmount ||
-        orbitYaw.value !== prevShadowOrbitYaw ||
-        orbitPitch.value !== prevShadowOrbitPitch ||
-        hoveredFanIndex !== prevShadowHoveredFan ||
-        leftLandedCount !== prevShadowLeftCount ||
-        rightRestCount !== prevShadowRightCount ||
-        activeSheets.length > 0 ||
-        prevShadowActiveCount > 0
-      ) {
-        needsShadowUpdate = true;
-        prevShadowFrontOpen = frontOpen.value;
-        prevShadowBackClose = backClose.value;
-        prevShadowFanAmount = fanAmount.value;
-        prevShadowOrbitYaw = orbitYaw.value;
-        prevShadowOrbitPitch = orbitPitch.value;
-        prevShadowHoveredFan = hoveredFanIndex;
-        prevShadowLeftCount = leftLandedCount;
-        prevShadowRightCount = rightRestCount;
-      }
-      prevShadowActiveCount = activeSheets.length;
 
       const turningNow =
         activeSheets.length > 0 ||
@@ -2259,10 +2169,6 @@ export function LeatherJournal3D({
       updateCameraTransform();
 
       renderSceneState();
-      if (needsShadowUpdate) {
-        renderer.shadowMap.needsUpdate = true;
-        needsShadowUpdate = false;
-      }
       renderer.render(scene, camera);
 
       if (stillMoving || isDirty) {
@@ -2882,8 +2788,6 @@ export function LeatherJournal3D({
       renderer.setSize(viewportW, viewportH);
       updateCameraTransform();
       renderSceneState();
-      renderer.shadowMap.needsUpdate = true;
-      needsShadowUpdate = false;
       renderer.render(scene, camera);
       isDirty = true;
       wakeLoop();
@@ -2913,10 +2817,6 @@ export function LeatherJournal3D({
     // Initial synchronous frame render
     updateCameraTransform();
     renderSceneState();
-    if (needsShadowUpdate) {
-      renderer.shadowMap.needsUpdate = true;
-      needsShadowUpdate = false;
-    }
     renderer.render(scene, camera);
 
     return () => {
@@ -2941,8 +2841,6 @@ export function LeatherJournal3D({
       rightBlockGeo.dispose();
       leftRestingGrid.geometry.dispose();
       rightRestingGrid.geometry.dispose();
-      deskShadowGeo.dispose();
-      deskShadowMat.dispose();
       hitPlaneGeo.dispose();
       hitPlaneMat.dispose();
       blockCapMat.dispose();

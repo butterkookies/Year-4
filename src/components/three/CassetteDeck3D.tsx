@@ -438,29 +438,6 @@ function createKnurledTexture(
 }
 
 /**
- * Soft radial ground contact shadow texture beneath the Walkman on the table.
- */
-function createContactShadowTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, 512, 512);
-    const grad = ctx.createRadialGradient(256, 256, 42, 256, 256, 244);
-    grad.addColorStop(0, 'rgba(29, 29, 27, 0.34)');
-    grad.addColorStop(0.5, 'rgba(29, 29, 27, 0.16)');
-    grad.addColorStop(0.84, 'rgba(29, 29, 27, 0.04)');
-    grad.addColorStop(1, 'rgba(29, 29, 27, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/**
  * Blue cassette door front typography overlay (1024x2048):
  * - Top: SONY serif wordmark
  * - Right of window: vertical upward hollow outline arrow
@@ -1238,10 +1215,7 @@ export function CassetteDeck3D({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.enabled = false;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -1325,7 +1299,7 @@ export function CassetteDeck3D({
 
     updateCameraFrustum(initialWidth, initialHeight);
 
-    // Multi-key studio softbox + grazing alloy rim light + warm directional key shadow
+    // Multi-key studio softbox + grazing alloy rim light + warm directional key
     RectAreaLightUniformsLib.init();
 
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd8d5ce, 0.72);
@@ -1338,17 +1312,7 @@ export function CassetteDeck3D({
 
     const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.6);
     keyLight.position.set(3.2, 4.6, 5.2);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 16;
-    keyLight.shadow.camera.left = -2.5;
-    keyLight.shadow.camera.right = 2.5;
-    keyLight.shadow.camera.top = 2.8;
-    keyLight.shadow.camera.bottom = -2.4;
-    keyLight.shadow.bias = -0.0002;
-    keyLight.shadow.normalBias = 0.02;
-    keyLight.shadow.radius = 2.6;
+    keyLight.castShadow = false;
     scene.add(keyLight);
 
     const fillLight = new THREE.DirectionalLight(0xf6f8fc, 0.56);
@@ -1375,7 +1339,6 @@ export function CassetteDeck3D({
       92,
       maxAnisotropy
     );
-    const contactShadowTex = createContactShadowTexture();
     const blueDoorDecalTex = createBlueDoorDecalTexture(maxAnisotropy);
     const topPanelDecalTex = createTopPanelDecalTexture(maxAnisotropy);
     const silverFrontDecalTex = createSilverFrontDecalTexture(maxAnisotropy);
@@ -1541,25 +1504,6 @@ export function CassetteDeck3D({
     rootGroup.rotation.set(0, 0, Math.PI / 2);
     scene.add(rootGroup);
 
-    // Full-viewport matte white table shadow catcher at z = -0.365 + ambient-occlusion contact shadow
-    const tableShadowGeo = new THREE.PlaneGeometry(32, 24);
-    const tableShadowMat = new THREE.ShadowMaterial({ opacity: 0.28 });
-    const tableShadowPlane = new THREE.Mesh(tableShadowGeo, tableShadowMat);
-    tableShadowPlane.position.set(0, 0, -0.365);
-    tableShadowPlane.receiveShadow = true;
-    scene.add(tableShadowPlane);
-
-    const contactShadowGeo = new THREE.PlaneGeometry(3.45, 2.45);
-    const contactShadowMat = new THREE.MeshBasicMaterial({
-      map: contactShadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.7,
-    });
-    const contactShadowPlane = new THREE.Mesh(contactShadowGeo, contactShadowMat);
-    contactShadowPlane.position.set(0, BASE_ROOT_Y, -0.362);
-    scene.add(contactShadowPlane);
-
     // =========================================================================
     // 1. SONY WALKMAN TPS-L2 ALLOY SHELL (Rotated 90° CCW -> Horizontal)
     // =========================================================================
@@ -1567,8 +1511,6 @@ export function CassetteDeck3D({
     const blueBackGeo = new RoundedBoxGeometry(1.32, 2.86, 0.24, 4, 0.055);
     const blueBackMesh = new THREE.Mesh(blueBackGeo, cobaltBlueMat);
     blueBackMesh.position.set(-0.28, 0, -0.22);
-    blueBackMesh.castShadow = true;
-    blueBackMesh.receiveShadow = true;
     rootGroup.add(blueBackMesh);
 
     const blueShellShape = createRoundedRectShape(1.296, 2.836, 0.045);
@@ -1583,22 +1525,16 @@ export function CassetteDeck3D({
     });
     const blueShellMesh = new THREE.Mesh(blueShellGeo, cobaltBlueMat);
     blueShellMesh.position.set(-0.28, 0, -0.11);
-    blueShellMesh.castShadow = true;
-    blueShellMesh.receiveShadow = true;
     rootGroup.add(blueShellMesh);
 
     const silverFasciaGeo = new RoundedBoxGeometry(0.32, 2.86, 0.62, 4, 0.035);
     const silverFasciaMesh = new THREE.Mesh(silverFasciaGeo, brushedSilverMat);
     silverFasciaMesh.position.set(0.54, 0, -0.03);
-    silverFasciaMesh.castShadow = true;
-    silverFasciaMesh.receiveShadow = true;
     rootGroup.add(silverFasciaMesh);
 
     const silverRightGeo = new RoundedBoxGeometry(0.28, 2.84, 0.56, 4, 0.03);
     const silverRightMesh = new THREE.Mesh(silverRightGeo, brushedSilverMat);
     silverRightMesh.position.set(0.8, 0, -0.055);
-    silverRightMesh.castShadow = true;
-    silverRightMesh.receiveShadow = true;
     rootGroup.add(silverRightMesh);
 
     // Chamfered metallic rivet/screw detail on front silver fascia left seam
@@ -1657,7 +1593,6 @@ export function CassetteDeck3D({
     const hotLineBtnGeo = new RoundedBoxGeometry(0.24, 0.13, 0.13, 3, 0.018);
     const hotLineBtn = new THREE.Mesh(hotLineBtnGeo, hotLineOrangeMat);
     hotLineBtn.position.set(-0.56, HOT_LINE_REST_Y, 0.04);
-    hotLineBtn.castShadow = true;
     hotLineBtn.userData.controlId = 'hotline';
     rootGroup.add(hotLineBtn);
 
@@ -1757,7 +1692,6 @@ export function CassetteDeck3D({
       new RoundedBoxGeometry(0.078, 0.36, 0.13, 3, 0.012),
       brushedSilverMat
     );
-    ejectLatchBody.castShadow = true;
     ejectLatchBody.userData.action = 'eject' satisfies DeckAction;
     ejectLatchBody.userData.controlId = 'eject';
     ejectLatchGroup.add(ejectLatchBody);
@@ -1797,7 +1731,6 @@ export function CassetteDeck3D({
         new RoundedBoxGeometry(0.125, cfg.height, 0.175, 3, 0.014),
         brushedSilverMat
       );
-      keyBody.castShadow = true;
       keyBody.userData.action = cfg.action;
       keyBody.userData.controlId = cfg.controlId;
       keyBody.userData.keyIndex = i;
@@ -1854,7 +1787,6 @@ export function CassetteDeck3D({
     // =========================================================================
     const bayBack = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 1.88), darkAnodizedMat);
     bayBack.position.set(-0.29, 0, -0.095);
-    bayBack.receiveShadow = true;
     rootGroup.add(bayBack);
 
     const spindleBaseGeo = new THREE.CylinderGeometry(0.088, 0.1, 0.07, 24);
@@ -1907,7 +1839,6 @@ export function CassetteDeck3D({
     });
     const cassetteBackMesh = new THREE.Mesh(cassetteBackGeo, cassetteShellMat);
     cassetteBackMesh.position.set(0, 0, -0.085);
-    cassetteBackMesh.castShadow = true;
     cassetteGroup.add(cassetteBackMesh);
 
     const cassetteCavity = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.18), darkAnodizedMat);
@@ -1949,8 +1880,6 @@ export function CassetteDeck3D({
     });
     const cassetteFrontMesh = new THREE.Mesh(cassetteFrontGeo, cassetteShellMat);
     cassetteFrontMesh.position.set(0, 0, -0.04);
-    cassetteFrontMesh.castShadow = true;
-    cassetteFrontMesh.receiveShadow = true;
     cassetteFrontMesh.userData.action = 'play' satisfies DeckAction;
     cassetteGroup.add(cassetteFrontMesh);
 
@@ -2038,8 +1967,6 @@ export function CassetteDeck3D({
     });
     const doorShellMesh = new THREE.Mesh(doorShellGeo, cobaltBlueMat);
     doorShellMesh.position.set(0, 0, 0);
-    doorShellMesh.castShadow = true;
-    doorShellMesh.receiveShadow = true;
     doorShellMesh.userData.action = 'play' satisfies DeckAction;
     doorGroup.add(doorShellMesh);
 
@@ -2345,7 +2272,6 @@ export function CassetteDeck3D({
       const tapeChanged = latestTape.id !== renderedTapeId;
       const isSwapping = swapPhase !== 'idle';
       const playing = isPlayingRef.current && !ejecting && !isSwapping;
-      let geometryMoved = false;
 
       if (swapPhase === 'idle' && (tapeChanged || ejectRisingEdge)) {
         swapPhase = 'opening';
@@ -2513,8 +2439,6 @@ export function CassetteDeck3D({
       playLatchAmount += (targetPlayLatch - playLatchAmount) * Math.min(1, dt * 14);
       if (Math.abs(playLatchAmount - targetPlayLatch) < 0.002) {
         playLatchAmount = targetPlayLatch;
-      } else {
-        geometryMoved = true;
       }
 
       const springK = 260;
@@ -2535,8 +2459,6 @@ export function CassetteDeck3D({
         if (Math.abs(keyRecoilPos[i]) < 0.0002 && Math.abs(keyRecoilVel[i]) < 0.0002) {
           keyRecoilPos[i] = 0;
           keyRecoilVel[i] = 0;
-        } else {
-          geometryMoved = true;
         }
 
         const latchOffset = i === 2 ? playLatchAmount * 0.028 : 0;
@@ -2552,8 +2474,6 @@ export function CassetteDeck3D({
       if (Math.abs(ejectRecoilPos) < 0.0002 && Math.abs(ejectRecoilVel) < 0.0002) {
         ejectRecoilPos = 0;
         ejectRecoilVel = 0;
-      } else {
-        geometryMoved = true;
       }
       const ejectHover = hoveredControlId === 'eject' ? 0.008 : 0;
       ejectLatchGroup.position.y =
@@ -2566,8 +2486,6 @@ export function CassetteDeck3D({
       if (Math.abs(hotLineRecoilPos) < 0.0002 && Math.abs(hotLineRecoilVel) < 0.0002) {
         hotLineRecoilPos = 0;
         hotLineRecoilVel = 0;
-      } else {
-        geometryMoved = true;
       }
       const hotHover = hoveredControlId === 'hotline' ? 0.008 : 0;
       hotLineBtn.position.y =
@@ -2584,10 +2502,6 @@ export function CassetteDeck3D({
         ejectRecoilVel !== 0 ||
         hotLineRecoilPos !== 0 ||
         hotLineRecoilVel !== 0;
-
-      if (renderer && (swapPhase !== 'idle' || geometryMoved || needsRenderRef.current)) {
-        renderer.shadowMap.needsUpdate = true;
-      }
 
       return (
         playing ||
@@ -2660,7 +2574,6 @@ export function CassetteDeck3D({
       renderer.setPixelRatio(nextDpr);
       renderer.setSize(w, h);
       updateCameraFrustum(w, h);
-      renderer.shadowMap.needsUpdate = true;
       needsRenderRef.current = true;
       const shouldContinue = stepSimulation(0.016);
       renderer.render(scene, camera);
@@ -2753,7 +2666,6 @@ export function CassetteDeck3D({
       knurlBumpMap.dispose();
       darkKnurlMap.dispose();
       darkKnurlBumpMap.dispose();
-      contactShadowTex.dispose();
       blueDoorDecalTex.dispose();
       topPanelDecalTex.dispose();
       silverFrontDecalTex.dispose();

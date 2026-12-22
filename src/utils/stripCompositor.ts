@@ -1,5 +1,83 @@
 export type FramingLayout = 'split' | 'overlay';
 
+export type FrameStyleId = 'strip-4' | 'landscape-4' | 'grid-6' | 'grid-8';
+
+export interface FrameStyleMeta {
+  id: FrameStyleId;
+  label: string;
+  shortLabel: string;
+  cutCount: 4 | 6 | 8;
+  width: number;
+  height: number;
+  cols: 1 | 2;
+  rows: 2 | 3 | 4;
+  orientation: 'vertical' | 'landscape';
+  stampLabel: string;
+  description: string;
+}
+
+export const FRAME_STYLES: Record<FrameStyleId, FrameStyleMeta> = {
+  'strip-4': {
+    id: 'strip-4',
+    label: '4-Cut Strip',
+    shortLabel: '4 Strip',
+    cutCount: 4,
+    width: 720,
+    height: 2060,
+    cols: 1,
+    rows: 4,
+    orientation: 'vertical',
+    stampLabel: '4-CUT ARCHIVAL STRIP',
+    description: '1×4 vertical keepsake',
+  },
+  'landscape-4': {
+    id: 'landscape-4',
+    label: '4-Cut Postcard',
+    shortLabel: '4 Postcard',
+    cutCount: 4,
+    width: 1880,
+    height: 1320,
+    cols: 2,
+    rows: 2,
+    orientation: 'landscape',
+    stampLabel: '4-CUT POSTCARD SHEET',
+    description: '2×2 landscape print',
+  },
+  'grid-6': {
+    id: 'grid-6',
+    label: '6-Cut Portrait',
+    shortLabel: '6 Portrait',
+    cutCount: 6,
+    width: 1320,
+    height: 1760,
+    cols: 2,
+    rows: 3,
+    orientation: 'vertical',
+    stampLabel: '6-CUT PORTRAIT GRID',
+    description: '2×3 vertical grid',
+  },
+  'grid-8': {
+    id: 'grid-8',
+    label: '8-Cut Contact',
+    shortLabel: '8 Contact',
+    cutCount: 8,
+    width: 1440,
+    height: 2080,
+    cols: 2,
+    rows: 4,
+    orientation: 'vertical',
+    stampLabel: '8-CUT CONTACT SHEET',
+    description: '2×4 contact sheet',
+  },
+};
+
+export const FRAME_STYLE_LIST: FrameStyleMeta[] = [
+  FRAME_STYLES['strip-4'],
+  FRAME_STYLES['landscape-4'],
+  FRAME_STYLES['grid-6'],
+  FRAME_STYLES['grid-8'],
+];
+
 export interface CapturedCut {
   index: number;
   youDataUrl: string;
@@ -10,6 +88,7 @@ export interface CapturedCut {
 
 export interface StripComposeOptions {
   cuts: CapturedCut[];
+  frameStyle?: FrameStyleId;
   title?: string;
   subtitle?: string;
   dateStamp?: string;
@@ -21,6 +100,7 @@ export interface ComposedStripResult {
   width: number;
   height: number;
   fileName: string;
+  frameStyle: FrameStyleId;
 }
 
 function formatEditorialDate(date = new Date()): string {
@@ -246,7 +326,7 @@ export function renderStudioPortraitPlaceholder(options: {
   );
 
   ctx.textAlign = 'right';
-  ctx.fillText(`0${options.cutIndex + 1}`, width - 34, height - 32);
+  ctx.fillText(String(options.cutIndex + 1).padStart(2, '0'), width - 34, height - 32);
 
   return canvas.toDataURL('image/jpeg', 0.9);
 }
@@ -271,67 +351,182 @@ function applySubtleFilmGrain(
   ctx.putImageData(imageData, 0, 0);
 }
 
+interface SheetLayoutMetrics {
+  padX: number;
+  headerH: number;
+  gapX: number;
+  gapY: number;
+  cutW: number;
+  cutH: number;
+  footerGap: number;
+  outerInset: number;
+  headerFontPx: number;
+  titleFontPx: number;
+  stampFontPx: number;
+}
+
+function getSheetLayoutMetrics(meta: FrameStyleMeta): SheetLayoutMetrics {
+  switch (meta.id) {
+    case 'landscape-4': {
+      const padX = 64;
+      const gapX = 28;
+      const gapY = 28;
+      const headerH = 112;
+      const cutW = Math.floor((meta.width - padX * 2 - gapX) / 2);
+      const cutH = 522;
+      return {
+        padX,
+        headerH,
+        gapX,
+        gapY,
+        cutW,
+        cutH,
+        footerGap: 34,
+        outerInset: 18,
+        headerFontPx: 20,
+        titleFontPx: 40,
+        stampFontPx: 18,
+      };
+    }
+    case 'grid-6': {
+      const padX = 56;
+      const gapX = 24;
+      const gapY = 26;
+      const headerH = 106;
+      const cutW = Math.floor((meta.width - padX * 2 - gapX) / 2);
+      const cutH = 486;
+      return {
+        padX,
+        headerH,
+        gapX,
+        gapY,
+        cutW,
+        cutH,
+        footerGap: 36,
+        outerInset: 18,
+        headerFontPx: 19,
+        titleFontPx: 38,
+        stampFontPx: 18,
+      };
+    }
+    case 'grid-8': {
+      const padX = 56;
+      const gapX = 24;
+      const gapY = 22;
+      const headerH = 106;
+      const cutW = Math.floor((meta.width - padX * 2 - gapX) / 2);
+      const cutH = 440;
+      return {
+        padX,
+        headerH,
+        gapX,
+        gapY,
+        cutW,
+        cutH,
+        footerGap: 36,
+        outerInset: 18,
+        headerFontPx: 19,
+        titleFontPx: 38,
+        stampFontPx: 18,
+      };
+    }
+    case 'strip-4':
+    default: {
+      const padX = 48;
+      return {
+        padX,
+        headerH: 98,
+        gapX: 0,
+        gapY: 24,
+        cutW: meta.width - padX * 2,
+        cutH: 408,
+        footerGap: 38,
+        outerInset: 14,
+        headerFontPx: 18,
+        titleFontPx: 36,
+        stampFontPx: 17,
+      };
+    }
+  }
+}
+
 /**
- * Renders a crisp, tactile matte-paper 4-Cut Keepsake Photo Strip onto an
- * offscreen HTML5 Canvas and exports a ready-to-download PNG data URL.
+ * Renders a crisp, tactile matte-paper archival photo sheet in any of the
+ * 4 supported frame styles onto an offscreen HTML5 Canvas and exports a PNG data URL.
  */
-export async function composeFourCutStrip(
+export async function composePhotoSheet(
   options: StripComposeOptions
 ): Promise<ComposedStripResult> {
-  const stripW = 720;
-  const stripH = 2060;
-  const padX = 48;
-  const headerH = 98;
-  const cutW = stripW - padX * 2;
-  const cutH = 408;
-  const cutGap = 24;
+  const frameStyle: FrameStyleId = options.frameStyle ?? 'strip-4';
+  const meta = FRAME_STYLES[frameStyle];
+  const metrics = getSheetLayoutMetrics(meta);
+  const { width: sheetW, height: sheetH, cols, rows, cutCount } = meta;
+  const {
+    padX,
+    headerH,
+    gapX,
+    gapY,
+    cutW,
+    cutH,
+    footerGap,
+    outerInset,
+    headerFontPx,
+    titleFontPx,
+    stampFontPx,
+  } = metrics;
 
   const canvas = document.createElement('canvas');
-  canvas.width = stripW;
-  canvas.height = stripH;
+  canvas.width = sheetW;
+  canvas.height = sheetH;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Canvas 2D context unavailable for 4-cut strip composition.');
+    throw new Error('Canvas 2D context unavailable for photo sheet composition.');
   }
 
   // Tactile warm cotton archival paper base
-  const paperGrad = ctx.createLinearGradient(0, 0, stripW, stripH);
+  const paperGrad = ctx.createLinearGradient(0, 0, sheetW, sheetH);
   paperGrad.addColorStop(0, '#fcfbf8');
   paperGrad.addColorStop(0.5, '#f8f7f3');
   paperGrad.addColorStop(1, '#f3f1ec');
   ctx.fillStyle = paperGrad;
-  ctx.fillRect(0, 0, stripW, stripH);
+  ctx.fillRect(0, 0, sheetW, sheetH);
 
   // Subtle archival outer frame hairline
   ctx.strokeStyle = 'rgba(29, 29, 27, 0.14)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(14, 14, stripW - 28, stripH - 28);
+  ctx.strokeRect(outerInset, outerInset, sheetW - outerInset * 2, sheetH - outerInset * 2);
 
   // Top Header
+  const headerBaselineY = Math.round(headerH * 0.63);
+  const headerRuleY = headerH - 20;
+
   ctx.fillStyle = 'rgba(29, 29, 27, 0.56)';
-  ctx.font = '500 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.font = `500 ${headerFontPx}px "JetBrains Mono", ui-monospace, monospace`;
   ctx.textAlign = 'left';
-  ctx.fillText('NO. 04 · KEEPSAKE', padX, 62);
+  ctx.fillText(`NO. ${String(cutCount).padStart(2, '0')} · KEEPSAKE`, padX, headerBaselineY);
 
   ctx.textAlign = 'right';
-  ctx.fillText(options.subtitle ?? 'TWO DEVICES · ONE FRAME', stripW - padX, 62);
+  ctx.fillText(options.subtitle ?? 'TWO DEVICES · ONE FRAME', sheetW - padX, headerBaselineY);
 
   ctx.strokeStyle = 'rgba(29, 29, 27, 0.12)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(padX, 78);
-  ctx.lineTo(stripW - padX, 78);
+  ctx.moveTo(padX, headerRuleY);
+  ctx.lineTo(sheetW - padX, headerRuleY);
   ctx.stroke();
 
-  // Render 4 cuts
-  const cuts = options.cuts.slice(0, 4);
-  for (let i = 0; i < 4; i++) {
+  // Render all cuts in grid order
+  const cuts = options.cuts.slice(0, cutCount);
+  for (let i = 0; i < cutCount; i++) {
     const cut = cuts[i];
-    const y = headerH + i * (cutH + cutGap);
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = padX + col * (cutW + gapX);
+    const y = headerH + row * (cutH + gapY);
 
     // Subtle paper mat shadow behind cut
     ctx.fillStyle = '#eceae4';
-    ctx.fillRect(padX, y, cutW, cutH);
+    ctx.fillRect(x, y, cutW, cutH);
 
     const youSrc =
       cut?.youDataUrl ||
@@ -353,7 +548,7 @@ export async function composeFourCutStrip(
           partnerImg,
           partnerImg.naturalWidth || partnerImg.width,
           partnerImg.naturalHeight || partnerImg.height,
-          padX,
+          x,
           y,
           cutW,
           cutH
@@ -367,7 +562,7 @@ export async function composeFourCutStrip(
           youImg,
           youImg.naturalWidth || youImg.width,
           youImg.naturalHeight || youImg.height,
-          padX,
+          x,
           y,
           cutW,
           cutH
@@ -385,7 +580,7 @@ export async function composeFourCutStrip(
           youImg,
           youImg.naturalWidth || youImg.width,
           youImg.naturalHeight || youImg.height,
-          padX,
+          x,
           y,
           halfW,
           cutH
@@ -397,7 +592,7 @@ export async function composeFourCutStrip(
           partnerImg,
           partnerImg.naturalWidth || partnerImg.width,
           partnerImg.naturalHeight || partnerImg.height,
-          padX + halfW + gutter,
+          x + halfW + gutter,
           y,
           halfW,
           cutH
@@ -406,58 +601,82 @@ export async function composeFourCutStrip(
 
       // Crisp cotton divider between halves
       ctx.fillStyle = '#faf9f5';
-      ctx.fillRect(padX + halfW, y, gutter, cutH);
+      ctx.fillRect(x + halfW, y, gutter, cutH);
     }
 
     // Crisp hairline border around each cut
     ctx.strokeStyle = 'rgba(29, 29, 27, 0.16)';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(padX, y, cutW, cutH);
+    ctx.strokeRect(x, y, cutW, cutH);
 
-    // Delicate side film index number
+    // Delicate outer-margin film index stamp
     ctx.save();
-    ctx.fillStyle = 'rgba(29, 29, 27, 0.34)';
+    ctx.fillStyle = 'rgba(29, 29, 27, 0.36)';
     ctx.font = '500 14px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`0${i + 1}`, padX / 2 + 4, y + cutH / 2 + 4);
+    const indexX =
+      cols === 1 || col === 0
+        ? (outerInset + padX) / 2
+        : sheetW - (outerInset + padX) / 2;
+    ctx.fillText(String(i + 1).padStart(2, '0'), indexX, y + cutH / 2 + 4);
     ctx.restore();
   }
 
   // Footer Stamp
-  const footerTop = headerH + 4 * cutH + 3 * cutGap + 38;
+  const gridBottom = headerH + rows * cutH + Math.max(0, rows - 1) * gapY;
+  const footerTop = gridBottom + footerGap;
 
   ctx.strokeStyle = 'rgba(29, 29, 27, 0.12)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(padX, footerTop - 16);
-  ctx.lineTo(stripW - padX, footerTop - 16);
+  ctx.lineTo(sheetW - padX, footerTop - 16);
   ctx.stroke();
 
   ctx.fillStyle = '#1d1d1b';
-  ctx.font = '500 36px "Cormorant Garamond", Georgia, serif';
+  ctx.font = `500 ${titleFontPx}px "Cormorant Garamond", Georgia, serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(options.title ?? 'YEAR 4 · ALIAH & YOU', stripW / 2, footerTop + 34);
+  ctx.fillText(options.title ?? 'YEAR 4 · ALIAH & YOU', sheetW / 2, footerTop + 34);
 
   const dateText = options.dateStamp ?? formatEditorialDate();
   const stampLine = options.roomStamp
-    ? `${dateText} · ${options.roomStamp}`
-    : `${dateText} · 4-CUT ARCHIVAL STRIP`;
+    ? `${dateText} · ${options.roomStamp} · ${meta.stampLabel}`
+    : `${dateText} · ${meta.stampLabel}`;
 
   ctx.fillStyle = 'rgba(29, 29, 27, 0.58)';
-  ctx.font = '500 17px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(stampLine, stripW / 2, footerTop + 76);
+  ctx.font = `500 ${stampFontPx}px "JetBrains Mono", ui-monospace, monospace`;
+  ctx.fillText(stampLine, sheetW / 2, footerTop + 74);
 
-  // Subtle tactile film grain over the whole matte strip
-  applySubtleFilmGrain(ctx, stripW, stripH, 8.5);
+  // Subtle tactile film grain over the whole matte sheet
+  applySubtleFilmGrain(ctx, sheetW, sheetH, 8.5);
 
   const dataUrl = canvas.toDataURL('image/png');
   const safeDate = dateText.replace(/[^0-9]/g, '');
+  const fileName =
+    frameStyle === 'strip-4'
+      ? `year-4-aliah-photostrip-${safeDate}.png`
+      : `year-4-aliah-${frameStyle}-${safeDate}.png`;
+
   return {
     dataUrl,
-    width: stripW,
-    height: stripH,
-    fileName: `year-4-aliah-photostrip-${safeDate}.png`,
+    width: sheetW,
+    height: sheetH,
+    fileName,
+    frameStyle,
   };
+}
+
+/**
+ * Backward-compatible alias for composing the classic 4-cut keepsake strip
+ * (or any selected frameStyle).
+ */
+export async function composeFourCutStrip(
+  options: StripComposeOptions
+): Promise<ComposedStripResult> {
+  return composePhotoSheet({
+    ...options,
+    frameStyle: options.frameStyle ?? 'strip-4',
+  });
 }
 
 export function downloadStripPng(dataUrl: string, fileName = 'year-4-aliah-photostrip.png'): void {
